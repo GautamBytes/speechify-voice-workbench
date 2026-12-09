@@ -1,0 +1,42 @@
+{
+  "name": "speechify-voice-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independent Speechify-inspired local prototype: Streaming API Sandbox, Reading Order Repair, and Dictation Review MV3 Chrome Extension.",
+  "scripts": {
+    "generate:fixtures": "node scripts/generate-fixtures.mjs",
+    "validate:fixtures": "node scripts/validate-fixtures.mjs",
+    "dev:server": "tsx watch src/server/index.ts",
+    "dev:client": "vite",
+    "build:client": "vite build",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:extension": "node scripts/build-extension.mjs",
+    "build": "npm run validate:fixtures && npm run build:client && npm run build:server && npm run build:extension",
+    "start": "node dist/server/server/index.js",
+    "reset": "tsx src/server/cli.ts reset",
+    "seed": "tsx src/server/cli.ts seed",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run",
+    "verify:browser": "node scripts/verify-browser.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.2.6",
+    "@fontsource/jetbrains-mono": "^5.2.6",
+    "express": "^5.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.15.29",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "esbuild": "^0.25.4",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "@vitejs/plugin-react": "^4.5.2",
+    "vitest": "^3.2.4"
+  }
+}
