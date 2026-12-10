@@ -35,7 +35,7 @@ To reset the demo database deterministically:
 SPEECHIFY_WORKBENCH_DB=/tmp/speechify-demo.sqlite npm run reset
 ```
 
-(Or click **Reset Demo State** in the top-right header.)
+(Or click **Reset** in the top-right header.)
 
 ---
 
@@ -49,7 +49,7 @@ SPEECHIFY_WORKBENCH_DB=/tmp/speechify-demo.sqlite npm run reset
    ```text
    <repo-root>/dist/extension
    ```
-6. Open or reload **`http://127.0.0.1:4410`**, click the **3. Dictation Review** tab, and confirm the badge reads **`MV3 Extension Loaded & Active`** and the floating **`Speechify Dictation Review`** dock appears at the bottom-right.
+6. Open or reload **`http://127.0.0.1:4410`**, click the **Dictation Review** tab, and confirm the badge reads **`Extension active`** and the compact **Dictation** dock appears at the bottom of the window.
 
 **Permission Scope:** `dist/extension/manifest.json` requests `permissions: []` and restricts `content_scripts` and `web_accessible_resources` strictly to `http://127.0.0.1/*` and `http://localhost/*`.
 

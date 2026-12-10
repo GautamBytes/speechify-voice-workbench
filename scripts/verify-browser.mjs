@@ -36,6 +36,130 @@ function assert(cond, message) {
   }
 }
 
+/**
+ * Compares two PDF listening anchors (blockId, wordIndex) along the repaired reading order.
+ * Returns < 0 if `a` is earlier than `b` (backward jump), 0 if equal, > 0 if `a` is later.
+ */
+function compareReadingAnchors(orderedBlockIds, a, b) {
+  const blockPosA = orderedBlockIds.indexOf(a.blockId);
+  const blockPosB = orderedBlockIds.indexOf(b.blockId);
+  if (blockPosA === -1) {
+    throw new Error(
+      `Anchor block "${a.blockId}" is not in repaired reading order [${orderedBlockIds.join(" -> ")}]`
+    );
+  }
+  if (blockPosB === -1) {
+    throw new Error(
+      `Anchor block "${b.blockId}" is not in repaired reading order [${orderedBlockIds.join(" -> ")}]`
+    );
+  }
+  if (blockPosA !== blockPosB) {
+    return blockPosA - blockPosB;
+  }
+  return a.wordIndex - b.wordIndex;
+}
+
+function assertRestoredReadingAnchor({
+  orderedBlockIds,
+  startAnchor,
+  savedBeforeReload,
+  restoredAnchor,
+  restoredBlockLabel,
+  visibleBanner,
+  activeWordTestIds,
+  anchoredBlockTestIds,
+  requireExactMatch = false
+}) {
+  assert(
+    compareReadingAnchors(orderedBlockIds, savedBeforeReload, startAnchor) > 0,
+    `Playback did not advance past start anchor ${startAnchor.blockId}#${startAnchor.wordIndex} before reload (saved=${savedBeforeReload.blockId}#${savedBeforeReload.wordIndex})`
+  );
+
+  const cmp = compareReadingAnchors(orderedBlockIds, restoredAnchor, savedBeforeReload);
+  assert(
+    cmp >= 0,
+    `Backward jump on reload: restored ${restoredAnchor.blockId}#${restoredAnchor.wordIndex} precedes saved ${savedBeforeReload.blockId}#${savedBeforeReload.wordIndex} in repaired order [${orderedBlockIds.join(" -> ")}]`
+  );
+
+  if (requireExactMatch) {
+    assert(
+      cmp === 0,
+      `Restored anchor ${restoredAnchor.blockId}#${restoredAnchor.wordIndex} did not match exact saved anchor ${savedBeforeReload.blockId}#${savedBeforeReload.wordIndex}`
+    );
+  }
+
+  const expectedWordNum = restoredAnchor.wordIndex + 1;
+  assert(
+    visibleBanner.includes(restoredBlockLabel) && visibleBanner.includes(`word #${expectedWordNum}`),
+    `Visible anchor banner "${visibleBanner}" does not match restored anchor (${restoredBlockLabel} · word #${expectedWordNum})`
+  );
+
+  const expectedWordTestId = `pdf-word-${restoredAnchor.blockId}-${restoredAnchor.wordIndex}`;
+  assert(
+    activeWordTestIds.length === 1 && activeWordTestIds[0] === expectedWordTestId,
+    `Visible active word highlight mismatch: expected [${expectedWordTestId}], got [${activeWordTestIds.join(", ")}]`
+  );
+
+  const expectedBlockTestId = `pdf-block-${restoredAnchor.blockId}`;
+  assert(
+    anchoredBlockTestIds.length === 1 && anchoredBlockTestIds[0] === expectedBlockTestId,
+    `Visible anchored block highlight mismatch: expected [${expectedBlockTestId}], got [${anchoredBlockTestIds.join(", ")}]`
+  );
+}
+
+function verifyBackwardJumpGuardSelfCheck() {
+  const order = ["blk_col1_a", "blk_col1_b", "blk_col2_a", "blk_col2_b"];
+
+  // Valid section-boundary progression: blk_col1_a#0 -> blk_col2_a#0 ("Right Column · Section 3 · word #1")
+  assertRestoredReadingAnchor({
+    orderedBlockIds: order,
+    startAnchor: { blockId: "blk_col1_a", wordIndex: 0 },
+    savedBeforeReload: { blockId: "blk_col2_a", wordIndex: 0 },
+    restoredAnchor: { blockId: "blk_col2_a", wordIndex: 0 },
+    restoredBlockLabel: "Right Column · Section 3",
+    visibleBanner: "Right Column · Section 3 · word #1 (“Participants”)",
+    activeWordTestIds: ["pdf-word-blk_col2_a-0"],
+    anchoredBlockTestIds: ["pdf-block-blk_col2_a"],
+    requireExactMatch: true
+  });
+
+  // Real backward jump within a block MUST throw
+  let caughtIntraBlock = false;
+  try {
+    assertRestoredReadingAnchor({
+      orderedBlockIds: order,
+      startAnchor: { blockId: "blk_col1_a", wordIndex: 0 },
+      savedBeforeReload: { blockId: "blk_col1_a", wordIndex: 3 },
+      restoredAnchor: { blockId: "blk_col1_a", wordIndex: 0 },
+      restoredBlockLabel: "Left Column · Section 1",
+      visibleBanner: "Left Column · Section 1 · word #1 (“In”)",
+      activeWordTestIds: ["pdf-word-blk_col1_a-0"],
+      anchoredBlockTestIds: ["pdf-block-blk_col1_a"]
+    });
+  } catch (err) {
+    caughtIntraBlock = String(err).includes("Backward jump on reload");
+  }
+  assert(caughtIntraBlock, "assertRestoredReadingAnchor failed to reject intra-block backward jump");
+
+  // Real backward jump across sections MUST throw (even if restored wordIndex is numerically larger!)
+  let caughtCrossBlock = false;
+  try {
+    assertRestoredReadingAnchor({
+      orderedBlockIds: order,
+      startAnchor: { blockId: "blk_col1_a", wordIndex: 0 },
+      savedBeforeReload: { blockId: "blk_col2_a", wordIndex: 0 },
+      restoredAnchor: { blockId: "blk_col1_b", wordIndex: 5 },
+      restoredBlockLabel: "Left Column · Section 2",
+      visibleBanner: "Left Column · Section 2 · word #6 (“sample”)",
+      activeWordTestIds: ["pdf-word-blk_col1_b-5"],
+      anchoredBlockTestIds: ["pdf-block-blk_col1_b"]
+    });
+  } catch (err) {
+    caughtCrossBlock = String(err).includes("Backward jump on reload");
+  }
+  assert(caughtCrossBlock, "assertRestoredReadingAnchor failed to reject cross-section backward jump");
+}
+
 class CdpClient {
   constructor(ws) {
     this.ws = ws;
@@ -196,12 +320,12 @@ async function main() {
       return res.result?.value;
     };
 
-    const waitFor = async (predicateExpr, timeoutMs = 15000, label = predicateExpr) => {
+    const waitFor = async (predicateExpr, timeoutMs = 15000, label = predicateExpr, pollMs = 100) => {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         const val = await evalJs(predicateExpr);
         if (val) return val;
-        await sleep(100);
+        await sleep(pollMs);
       }
       throw new Error(`Timed out waiting for: ${label}`);
     };
@@ -525,52 +649,166 @@ async function main() {
     await evalJs(`document.querySelector('[data-testid="pdf-pause-btn"]')?.click()`);
     await sleep(150);
 
-    // Restore Column Order at 1x, anchor at blk_col1_a word #1, play live to word #3+, and reload directly without Pause
+    // Self-check that our block-aware anchor validator accepts section-boundary word #1 and rejects real backward jumps
+    verifyBackwardJumpGuardSelfCheck();
+
+    const expectedColumnOrderIds = ["blk_col1_a", "blk_col1_b", "blk_col2_a", "blk_col2_b"];
+    const readPdfSavedAnchor = async () =>
+      await evalJs(`fetch('/api/pdf/workbench').then(r => r.json()).then(d => ({
+        orderMode: d.savedState.orderMode,
+        orderedBlockIds: d.orderedBlocks.map(b => b.blockId),
+        blockId: d.savedState.activeBlockId,
+        wordIndex: d.savedState.activeWordIndex,
+        blockLabel: (d.blocks.find(b => b.blockId === d.savedState.activeBlockId)?.label) || d.savedState.activeBlockId,
+        blocksWordCounts: Object.fromEntries(d.blocks.map(b => [b.blockId, b.words.length]))
+      }))`);
+
+    const reloadAndInspectPdf = async () => {
+      await cdp.send("Page.reload", { ignoreCache: true }, sessionId);
+      await waitFor(`Boolean(document.querySelector('[data-testid="tab-pdf"]'))`, 8000, "page reload");
+      await evalJs(`document.querySelector('[data-testid="tab-pdf"]').click()`);
+      await waitFor(
+        `Boolean(
+          document.querySelector('[data-testid="pdf-active-order-ids"]')?.textContent?.includes('blk_col1_a') &&
+          document.querySelector('[data-testid="real-pdf-canvas"]')?.width > 0 &&
+          document.querySelectorAll('.pdf-word-hotspot.active').length === 1 &&
+          document.querySelectorAll('.pdf-overlay-block.is-anchored').length === 1
+        )`,
+        8000,
+        "PDF tab, canvas, and restored visible highlights after reload"
+      );
+      const persistedAfter = await readPdfSavedAnchor();
+      const domAfter = await evalJs(`({
+        orderText: document.querySelector('[data-testid="pdf-active-order-ids"]').textContent.trim(),
+        bannerText: document.querySelector('[data-testid="pdf-anchor-banner"]').textContent.trim(),
+        activeWordTestIds: Array.from(document.querySelectorAll('.pdf-word-hotspot.active')).map(el => el.getAttribute('data-testid')),
+        anchoredBlockTestIds: Array.from(document.querySelectorAll('.pdf-overlay-block.is-anchored')).map(el => el.getAttribute('data-testid'))
+      })`);
+      return { persistedAfter, domAfter };
+    };
+
+    // 1. Live playback reload (no Pause pressed): restore Column Order at 1x, anchor at blk_col1_a#0,
+    // wait for SQLite saved state to advance along repaired order, then reload directly.
     await evalJs(`{
       document.querySelector('[data-testid="pdf-speed-btn"]').click();
       document.querySelector('[data-testid="order-mode-column"]').click();
     }`);
-    await sleep(180);
+    await waitFor(
+      `fetch('/api/pdf/workbench').then(r => r.json()).then(d => d.savedState.orderMode === 'column')`,
+      5000,
+      "persisted column order mode"
+    );
     await evalJs(`document.querySelector('[data-testid="pdf-word-blk_col1_a-0"]').click()`);
-    await sleep(180);
+    await waitFor(
+      `fetch('/api/pdf/workbench').then(r => r.json()).then(d => d.savedState.activeBlockId === 'blk_col1_a' && d.savedState.activeWordIndex === 0)`,
+      5000,
+      "persisted initial blk_col1_a#0 anchor"
+    );
+
+    const liveStartAnchor = { blockId: "blk_col1_a", wordIndex: 0 };
+    await evalJs(`document.querySelector('[data-testid="pdf-play-btn"]').click()`);
+    await waitFor(
+      `fetch('/api/pdf/workbench').then(r => r.json()).then(d => {
+        const order = d.orderedBlocks.map(b => b.blockId);
+        const pos = order.indexOf(d.savedState.activeBlockId);
+        return (pos === 0 && d.savedState.activeWordIndex >= 2) || pos > 0;
+      })`,
+      10000,
+      "live PDF playback persisting progress ahead of blk_col1_a word #3",
+      60
+    );
+    const liveSavedBeforeReload = await readPdfSavedAnchor();
+    const liveReload = await reloadAndInspectPdf();
+
+    assert(
+      liveReload.domAfter.orderText === "blk_col1_a → blk_col1_b → blk_col2_a → blk_col2_b",
+      `Order lost on live reload: ${liveReload.domAfter.orderText}`
+    );
+    assertRestoredReadingAnchor({
+      orderedBlockIds: expectedColumnOrderIds,
+      startAnchor: liveStartAnchor,
+      savedBeforeReload: {
+        blockId: liveSavedBeforeReload.blockId,
+        wordIndex: liveSavedBeforeReload.wordIndex
+      },
+      restoredAnchor: {
+        blockId: liveReload.persistedAfter.blockId,
+        wordIndex: liveReload.persistedAfter.wordIndex
+      },
+      restoredBlockLabel: liveReload.persistedAfter.blockLabel,
+      visibleBanner: liveReload.domAfter.bannerText,
+      activeWordTestIds: liveReload.domAfter.activeWordTestIds,
+      anchoredBlockTestIds: liveReload.domAfter.anchoredBlockTestIds,
+      requireExactMatch: false
+    });
+
+    const shot2 = await captureScreenshot("02-reading-order-repair.png");
+
+    // 2. Section-boundary reload regression: start near the end of blk_col1_b (Left Column · Section 2),
+    // play across the boundary into blk_col2_a (Right Column · Section 3 · word #1 / wordIndex 0),
+    // pause on observable section transition, verify SQLite persisted blk_col2_a#0, then reload and verify
+    // both restored state and visible PDF highlight match without falsely failing on word #1.
+    const col1bLastWordIdx = Math.max(0, (liveReload.persistedAfter.blocksWordCounts.blk_col1_b ?? 1) - 1);
+    const boundaryStartAnchor = { blockId: "blk_col1_b", wordIndex: col1bLastWordIdx };
+    await evalJs(`document.querySelector('[data-testid="pdf-word-blk_col1_b-${col1bLastWordIdx}"]').click()`);
+    await waitFor(
+      `fetch('/api/pdf/workbench').then(r => r.json()).then(d => d.savedState.activeBlockId === 'blk_col1_b' && d.savedState.activeWordIndex === ${col1bLastWordIdx})`,
+      5000,
+      "persisted pre-boundary blk_col1_b anchor"
+    );
+
     await evalJs(`document.querySelector('[data-testid="pdf-play-btn"]').click()`);
     await waitFor(
       `(() => {
-        const txt = document.querySelector('[data-testid="pdf-anchor-banner"]')?.textContent || '';
-        const m = txt.match(/word\\s+#(\\d+)/i);
-        return m && Number(m[1]) >= 3;
+        const banner = document.querySelector('[data-testid="pdf-anchor-banner"]')?.textContent || '';
+        if (banner.includes('Right Column · Section 3')) {
+          document.querySelector('[data-testid="pdf-pause-btn"]')?.click();
+          return true;
+        }
+        return false;
       })()`,
       10000,
-      "live PDF playback advancing to word #3+"
+      "live playback crossing section boundary into blk_col2_a (Right Column · Section 3)",
+      30
     );
-    await sleep(220);
-
-    await cdp.send("Page.reload", { ignoreCache: true }, sessionId);
-    await waitFor(`Boolean(document.querySelector('[data-testid="tab-pdf"]'))`, 8000, "page reload");
-    await evalJs(`document.querySelector('[data-testid="tab-pdf"]').click()`);
     await waitFor(
-      `Boolean(
-        document.querySelector('[data-testid="pdf-active-order-ids"]')?.textContent?.includes('blk_col1_a') &&
-        document.querySelector('[data-testid="real-pdf-canvas"]')?.width > 0
-      )`,
-      8000,
-      "PDF tab & canvas after reload"
+      `Boolean(document.querySelector('[data-testid="pdf-play-btn"]')) && fetch('/api/pdf/workbench').then(r => r.json()).then(d => d.savedState.activeBlockId === 'blk_col2_a')`,
+      5000,
+      "paused and persisted blk_col2_a section-boundary anchor",
+      50
     );
 
-    const orderAfterReload = await evalJs(
-      `document.querySelector('[data-testid="pdf-active-order-ids"]').textContent.trim()`
+    const boundarySavedBeforeReload = await readPdfSavedAnchor();
+    assert(
+      boundarySavedBeforeReload.blockId === "blk_col2_a" && boundarySavedBeforeReload.wordIndex === 0,
+      `Expected section-boundary anchor blk_col2_a#0 before reload, got ${boundarySavedBeforeReload.blockId}#${boundarySavedBeforeReload.wordIndex}`
     );
-    const anchorAfterReload = await evalJs(
-      `document.querySelector('[data-testid="pdf-anchor-banner"]').textContent.trim()`
-    );
-    const reloadedWordMatch = anchorAfterReload.match(/word\s+#(\d+)/i);
-    const reloadedWordNum = reloadedWordMatch ? Number(reloadedWordMatch[1]) : 0;
-    assert(orderAfterReload === "blk_col1_a → blk_col1_b → blk_col2_a → blk_col2_b", `Order lost on reload: ${orderAfterReload}`);
-    assert(reloadedWordNum >= 3, `Live playback word lost on reload: ${anchorAfterReload}`);
 
-    const shot2 = await captureScreenshot("02-reading-order-repair.png");
+    const boundaryReload = await reloadAndInspectPdf();
+    assert(
+      boundaryReload.domAfter.orderText === "blk_col1_a → blk_col1_b → blk_col2_a → blk_col2_b",
+      `Order lost on section-boundary reload: ${boundaryReload.domAfter.orderText}`
+    );
+    assertRestoredReadingAnchor({
+      orderedBlockIds: expectedColumnOrderIds,
+      startAnchor: boundaryStartAnchor,
+      savedBeforeReload: {
+        blockId: boundarySavedBeforeReload.blockId,
+        wordIndex: boundarySavedBeforeReload.wordIndex
+      },
+      restoredAnchor: {
+        blockId: boundaryReload.persistedAfter.blockId,
+        wordIndex: boundaryReload.persistedAfter.wordIndex
+      },
+      restoredBlockLabel: boundaryReload.persistedAfter.blockLabel,
+      visibleBanner: boundaryReload.domAfter.bannerText,
+      activeWordTestIds: boundaryReload.domAfter.activeWordTestIds,
+      anchoredBlockTestIds: boundaryReload.domAfter.anchoredBlockTestIds,
+      requireExactMatch: true
+    });
+
     console.log(
-      `PASS Demo 2 (Reading Order Repair): PDF on first screen (${nonWhitePixels} ink samples), linked highlight, reordered audio sequence verified, and live reload persisted at word #${reloadedWordNum}.`
+      `PASS Demo 2 (Reading Order Repair): PDF on first screen (${nonWhitePixels} ink samples), linked highlight, reordered audio sequence verified, live reload persisted at ${liveReload.persistedAfter.blockId}#${liveReload.persistedAfter.wordIndex} ("${liveReload.domAfter.bannerText}"), and section-boundary reload persisted at ${boundaryReload.persistedAfter.blockId}#${boundaryReload.persistedAfter.wordIndex} ("${boundaryReload.domAfter.bannerText}").`
     );
 
     // =========================================================================
