@@ -295,7 +295,7 @@ async function main() {
   fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "speechify-browser-verify-"));
   const dbPath = path.join(tmpDir, "verify.sqlite");
-  const port = 4429;
+  const port = Number(process.env.VERIFY_PORT ?? 4429);
   const baseUrl = `http://127.0.0.1:${port}`;
 
   const serverProc = await startLocalServer(port, dbPath);
@@ -558,6 +558,34 @@ async function main() {
       `Stale verdict leaked after switching scenario without running: ${JSON.stringify(afterScenarioSwitch)}`
     );
 
+    await evalJs(`{
+      window.__originalTimer = window.setTimeout;
+      window.setTimeout = (fn, ms, ...args) => window.__originalTimer(fn, ms > 0 && ms < 1000 ? 3000 : ms, ...args);
+    }`);
+    const delayed = await runStreamCase("normal", "corrected");
+    await evalJs(`{
+      window.setTimeout = window.__originalTimer;
+      delete window.__originalTimer;
+    }`);
+    assert(delayed.timestampCheck.includes("FAIL") && delayed.missedWords.length > 0 &&
+      delayed.playbackCheck.includes("PASS"), "Audio completion must not manufacture missed highlights.");
+
+    await evalJs(`document.querySelector('[data-testid="scenario-mid_stream_disconnect"]').click()`);
+    await waitFor(`Boolean(document.querySelector('[data-testid="drop-after"]'))`);
+    await evalJs(`{
+      for (const [name, value] of [["drop-after","1"],["delay-ms","150"]]) {
+        const control = document.querySelector('[data-testid="' + name + '"]');
+        control.value = value;
+        control.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }`);
+    const earlierDrop = await runStreamCase("mid_stream_disconnect", "broken");
+    const earlierRecovery = await runStreamCase("mid_stream_disconnect", "corrected");
+    assert(earlierDrop.observedOrder === "s1 → s1 → s2 → s3" && earlierRecovery.verdict.includes("VERIFIED PASS"),
+      "Delay and early interruption should preserve the corrected sequence.");
+    const comparison = await evalJs(`document.querySelector('[data-testid="client-broken"]').textContent`);
+    assert(comparison.includes("1 repeated") && comparison.includes("Last run"), "Previous failure must remain visible for comparison.");
+
     console.log("PASS Demo 1 (Streaming API Sandbox): above-the-fold layout, decode-failure gate, all 5 stream cases, switch-away-and-back attribution, and fresh rerun agreement verified.");
 
     // =========================================================================
@@ -807,6 +835,24 @@ async function main() {
       requireExactMatch: true
     });
 
+    // Import a file through the picker to exercise PDF.js independently of the bundled block map.
+    const doc = await cdp.send("DOM.getDocument", {}, sessionId);
+    const picker = await cdp.send("DOM.querySelector", {
+      nodeId: doc.root.nodeId, selector: 'input[type="file"]'
+    }, sessionId);
+    await cdp.send("DOM.setFileInputFiles", {
+      nodeId: picker.nodeId,
+      files: [path.join(REPO_ROOT, "fixtures", "pdfs", "dyslexia_study_two_column.pdf")]
+    }, sessionId);
+    await waitFor(`document.querySelector('[data-testid="pdf-active-order-ids"]')?.textContent.includes("local-")`,
+      8000, "local PDF extraction");
+    await evalJs(`document.querySelector('[data-testid="repair-order"]').click()`);
+    await waitFor(`document.querySelector('[data-testid="order-mode-column"]').getAttribute("aria-pressed")==="true"`,
+      3000, "repair imported PDF");
+    const untouched = await evalJs(`fetch('/api/pdf/workbench').then(r => r.json()).then(d => d.savedState)`);
+    assert(untouched.activeBlockId === boundaryReload.persistedAfter.blockId &&
+      untouched.activeWordIndex === boundaryReload.persistedAfter.wordIndex, "Import overwrote the sample anchor");
+
     console.log(
       `PASS Demo 2 (Reading Order Repair): PDF on first screen (${nonWhitePixels} ink samples), linked highlight, reordered audio sequence verified, live reload persisted at ${liveReload.persistedAfter.blockId}#${liveReload.persistedAfter.wordIndex} ("${liveReload.domAfter.bannerText}"), and section-boundary reload persisted at ${boundaryReload.persistedAfter.blockId}#${boundaryReload.persistedAfter.wordIndex} ("${boundaryReload.domAfter.bannerText}").`
     );
@@ -825,6 +871,26 @@ async function main() {
       `document.querySelector('[data-testid="extension-status-pill"]')?.textContent?.trim()`
     );
     assert(extStatusText === "Extension active", `Unexpected ext pill: ${extStatusText}`);
+
+    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'Try your own text').click()`);
+    await waitFor(`!!document.querySelector('.dict-modal[open]')`);
+    const checkCustom = async (pair, action) => {
+      await evalJs(`{
+        const inputs = document.querySelectorAll('.dict-modal textarea');
+        const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+        ${JSON.stringify(pair)}.forEach((value, i) => {
+          set.call(inputs[i], value);
+          inputs[i].dispatchEvent(new Event('input', {bubbles:true}));
+        });
+      }`);
+      await waitFor(`document.querySelector('[data-testid="preview-verdict"]')?.dataset.action === '${action}'`,
+        2000, "custom transcript review");
+    };
+    await checkCustom(["Pay $1,250", "Pay $1250."], "AUTO_INSERT");
+    await checkCustom(["Pay €600 by Friday", "Pay €900 by Monday"], "HOLD_FOR_REVIEW");
+    assert(await evalJs(`document.querySelectorAll('[data-testid="preview-verdict"] p b').length === 2`),
+      "Preview must show both amount and date changes");
+    await evalJs(`document.querySelector('.dict-modal').close()`);
 
     // Verify compact idle dock geometry
     const idleDockInfo = await evalJs(`({

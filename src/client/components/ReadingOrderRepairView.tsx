@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { PdfOrderMode, PdfReadingBlock, PdfWorkbenchPayload } from "../../shared/types";
 import { fetchPdfWorkbench, updatePdfState } from "../api";
-import {
-  renderLocalPdfToCanvas,
-  type RenderedPdfResult,
-  type RenderedPdfWordBox
-} from "../pdfCanvasRenderer";
+import { renderLocalPdf, type RenderedPdfResult, type RenderedPdfWordBox } from "../pdfCanvasRenderer";
+
+import { importedPage, localOrder } from "../pdfLayout";
+import "./pdfReader.css";
 
 interface MatchedWordHotspot {
   block: PdfReadingBlock;
@@ -15,7 +14,7 @@ interface MatchedWordHotspot {
 }
 
 function normalizeWord(w: string): string {
-  return w.replace(/[^a-zA-Z0-9=()-]/g, "").toLowerCase();
+  return w.replace(/[^\p{L}\p{N}=()-]/gu, "").toLowerCase();
 }
 
 function matchBlocksToRenderedPdfWords(
@@ -71,10 +70,16 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
   const [lastSpokenSequence, setLastSpokenSequence] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [file, setFile] = useState<File | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const session = useRef(0);
+  const cancelPlayback = useRef<(() => void) | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const wordTimerRef = useRef<number | null>(null);
-  const playingRef = useRef(false);
+
   const latestDataRef = useRef<PdfWorkbenchPayload | null>(null);
   const persistSeqRef = useRef(0);
 
@@ -85,17 +90,14 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
   useEffect(() => {
     const flushOnUnload = () => {
       const latest = latestDataRef.current;
-      if (!latest) return;
+      if (!latest?.pdfUrl) return;
       const payload = JSON.stringify({
         activeBlockId: latest.savedState.activeBlockId,
         activeWordIndex: latest.savedState.activeWordIndex,
         activeCharOffset: latest.savedState.activeCharOffset
       });
       if (typeof navigator.sendBeacon === "function") {
-        navigator.sendBeacon(
-          "/api/pdf/state",
-          new Blob([payload], { type: "application/json" })
-        );
+        navigator.sendBeacon("/api/pdf/state", new Blob([payload], { type: "application/json" }));
       }
     };
     window.addEventListener("pagehide", flushOnUnload);
@@ -107,42 +109,54 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
   }, []);
 
   useEffect(() => {
+    setFile(null);
+  }, [resetEpoch]);
+  useEffect(() => {
+    if (file) window.speechSynthesis?.getVoices();
+  }, [file]);
+  useEffect(() => {
     let active = true;
     stopAudioOnly();
-    fetchPdfWorkbench()
-      .then((payload) => {
-        if (!active) return;
-        setData(payload);
-        setSelectedListBlockId(payload.savedState.activeBlockId);
-        setLastSpokenSequence([]);
+    ++persistSeqRef.current;
+    setLoading(true);
+    if (canvasRef.current) canvasRef.current.width = 0;
+    setErrorMsg(null);
+    setPdfRenderError(null);
+    setPdfRenderInfo(null);
+    setData(null);
+    setLastSpokenSequence([]);
+    async function showPage() {
+      const sample = file ? null : await fetchPdfWorkbench();
+      if (!active) return;
+      const result = await renderLocalPdf(file ?? sample!.pdfUrl);
+      if (!active || !canvasRef.current) return;
+      const payload = sample ?? importedPage(file!.name, result.lines);
+      const canvas = canvasRef.current;
+      canvas.width = result.surface.width;
+      canvas.height = result.surface.height;
+      canvas.getContext("2d")?.drawImage(result.surface, 0, 0);
+      setPdfRenderInfo(result);
+      setData(payload);
+      setSelectedListBlockId(payload.savedState.activeBlockId);
+    }
+    showPage()
+      .catch((e: unknown) => {
+        if (active) setPdfRenderError(e instanceof Error ? e.message : "Cannot read this PDF.");
       })
-      .catch((err: unknown) => {
-        if (active) setErrorMsg(String(err));
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
       stopAudioOnly();
     };
-  }, [resetEpoch]);
-
-  useEffect(() => {
-    if (!data?.pdfUrl || !canvasRef.current) return;
-    let active = true;
-    setPdfRenderError(null);
-    renderLocalPdfToCanvas(data.pdfUrl, canvasRef.current)
-      .then((result) => {
-        if (active) setPdfRenderInfo(result);
-      })
-      .catch((err: unknown) => {
-        if (active) setPdfRenderError(String(err));
-      });
-    return () => {
-      active = false;
-    };
-  }, [data?.pdfUrl]);
+  }, [file, resetEpoch]);
 
   const stopAudioOnly = () => {
-    playingRef.current = false;
+    ++session.current;
+    cancelPlayback.current?.();
+    cancelPlayback.current = null;
+
     setIsPlaying(false);
     if (wordTimerRef.current !== null) {
       window.clearInterval(wordTimerRef.current);
@@ -150,7 +164,7 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
     }
     if (audioElRef.current) {
       audioElRef.current.pause();
-      audioElRef.current.src = "";
+      audioElRef.current.removeAttribute("src");
       audioElRef.current = null;
     }
   };
@@ -195,6 +209,12 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
   const persistPatch = async (
     patch: Parameters<typeof updatePdfState>[0]
   ): Promise<PdfWorkbenchPayload | null> => {
+    if (file && data) {
+      const savedState = { ...data.savedState, ...patch };
+      const next = { ...data, savedState, orderedBlocks: localOrder(data.blocks, savedState) };
+      setData(next);
+      return next;
+    }
     const reqSeq = ++persistSeqRef.current;
     try {
       const updated = await updatePdfState(patch);
@@ -213,6 +233,7 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
     stopAudioOnly();
     const updated = await persistPatch({ orderMode: mode });
     if (updated) {
+      setSelectedListBlockId(updated.savedState.activeBlockId);
       setLastSpokenSequence([]);
     }
   };
@@ -220,7 +241,8 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
   const handleToggleSkip = async () => {
     if (!data) return;
     stopAudioOnly();
-    await persistPatch({ skipHeaderFooter: !data.savedState.skipHeaderFooter });
+    const updated = await persistPatch({ skipHeaderFooter: !data.savedState.skipHeaderFooter });
+    if (updated) setSelectedListBlockId(updated.savedState.activeBlockId);
   };
 
   const handleAnchorSelect = async (block: PdfReadingBlock, wordIndex: number) => {
@@ -234,7 +256,7 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
     });
   };
 
-  const handleMoveBlock = async (blockId: string, direction: -1 | 1) => {
+  const handleMoveBlock = async (blockId: string, direction: number) => {
     if (!data) return;
     stopAudioOnly();
     setSelectedListBlockId(blockId);
@@ -247,13 +269,15 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
     const [moved] = reorderedVisible.splice(idx, 1);
     reorderedVisible.splice(targetIdx, 0, moved);
 
-    const skippedIds = data.blocks
-      .map((b) => b.blockId)
-      .filter((id) => !reorderedVisible.includes(id));
+    const skippedIds = data.blocks.map((b) => b.blockId).filter((id) => !reorderedVisible.includes(id));
 
     await persistPatch({
       orderMode: "custom",
-      customBlockOrder: [...reorderedVisible, ...skippedIds]
+      customBlockOrder: [
+        ...skippedIds.filter((id) => data.blocks.find((b) => b.blockId === id)?.kind === "header"),
+        ...reorderedVisible,
+        ...skippedIds.filter((id) => data.blocks.find((b) => b.blockId === id)?.kind !== "header")
+      ]
     });
   };
 
@@ -262,18 +286,24 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
     const ordered = data.orderedBlocks;
     if (ordered.length === 0) return;
 
-    let startIdx = fromStart
-      ? 0
-      : ordered.findIndex((b) => b.blockId === data.savedState.activeBlockId);
+    let startIdx = fromStart ? 0 : ordered.findIndex((b) => b.blockId === data.savedState.activeBlockId);
     if (startIdx === -1) startIdx = 0;
 
-    playingRef.current = true;
+    const run = ++session.current;
+    setErrorMsg(null);
+    const localVoice =
+      file && window.speechSynthesis?.getVoices().find((v) => v.localService && v.lang.startsWith("en"));
+    if (file && !localVoice) {
+      setErrorMsg("Playback requires a local English voice on this device. You can still edit the order.");
+      return;
+    }
+
     setIsPlaying(true);
     const spokenSeq: string[] = [];
     setLastSpokenSequence([]);
 
     for (let i = startIdx; i < ordered.length; i += 1) {
-      if (!playingRef.current) break;
+      if (session.current !== run) return;
       const block = ordered[i];
       setSelectedListBlockId(block.blockId);
       const startWordIdx =
@@ -291,92 +321,63 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
         activeCharOffset: startWord?.start ?? 0
       });
 
-      await new Promise<void>((resolve) => {
-        const audio = new Audio(`/api/audio/${block.audioFilename}`);
-        audio.playbackRate = playbackSpeed;
+      if (run !== session.current) return;
+      const mark = (wordIndex: number) => {
+        if (run !== session.current) return;
+        const active = {
+          activeBlockId: block.blockId,
+          activeWordIndex: wordIndex,
+          activeCharOffset: block.words[wordIndex].start
+        };
+        setData((prev) => (prev ? { ...prev, savedState: { ...prev.savedState, ...active } } : prev));
+        if (!file) persistLivePosition(block.blockId, wordIndex, active.activeCharOffset);
+      };
+      const ok = await new Promise<boolean>((resolve) => {
+        const finish = (success: boolean) => {
+          if (run !== session.current) return;
+          cancelPlayback.current = null;
+          if (wordTimerRef.current !== null) window.clearInterval(wordTimerRef.current);
+          wordTimerRef.current = null;
+          resolve(success);
+        };
+        if (localVoice) {
+          const phrase = new SpeechSynthesisUtterance(block.text.slice(startWord.start));
+          phrase.voice = localVoice;
+          phrase.rate = playbackSpeed;
+          phrase.onboundary = (e) => {
+            const pos = e.charIndex + startWord.start;
+            const idx = block.words.findIndex((w) => pos >= w.start && pos < w.end);
+            if (idx >= 0) mark(idx);
+          };
+          phrase.onend = () => finish(true);
+          phrase.onerror = () => finish(false);
+          cancelPlayback.current = () => {
+            window.speechSynthesis.cancel();
+            resolve(false);
+          };
+          window.speechSynthesis.speak(phrase);
+          return;
+        }
+        const audio = new Audio("/api/audio/" + block.audioFilename);
         audioElRef.current = audio;
-
-        const startTimeSec = (startWord?.start_time ?? 0) / 1000;
-        const totalDurationMs = Math.max(250, block.durationMs / playbackSpeed);
-        const startWall = performance.now();
-        let currentIdx = startWordIdx;
-
-        const finish = () => {
-          if (wordTimerRef.current !== null) {
-            window.clearInterval(wordTimerRef.current);
-            wordTimerRef.current = null;
-          }
-          resolve();
-        };
-
-        const syncWordTick = () => {
-          if (!playingRef.current) {
-            finish();
-            return;
-          }
-          const elapsedAudioMs =
-            audio.currentTime > 0
-              ? audio.currentTime * 1000
-              : (startWord?.start_time ?? 0) + (performance.now() - startWall) * playbackSpeed;
-
-          let nextIdx = currentIdx;
-          for (let wi = startWordIdx; wi < block.words.length; wi += 1) {
-            if (elapsedAudioMs >= block.words[wi].start_time) {
-              nextIdx = wi;
-            }
-          }
-          if (nextIdx !== currentIdx) {
-            currentIdx = nextIdx;
-            const w = block.words[nextIdx];
-            setData((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    savedState: {
-                      ...prev.savedState,
-                      activeBlockId: block.blockId,
-                      activeWordIndex: nextIdx,
-                      activeCharOffset: w.start
-                    }
-                  }
-                : prev
-            );
-            persistLivePosition(block.blockId, nextIdx, w.start);
-          }
-        };
-
-        wordTimerRef.current = window.setInterval(syncWordTick, 80);
-
-        audio.addEventListener(
-          "loadedmetadata",
-          () => {
-            if (startTimeSec > 0 && startTimeSec < audio.duration - 0.1) {
-              audio.currentTime = startTimeSec;
-            }
-          },
-          { once: true }
-        );
-        audio.addEventListener("ended", finish, { once: true });
-        audio.addEventListener("error", () => {
-          window.setTimeout(finish, totalDurationMs);
-        });
-
-        audio.play().catch(() => {
-          window.setTimeout(finish, totalDurationMs);
-        });
+        audio.playbackRate = playbackSpeed;
+        let idx = startWordIdx;
+        cancelPlayback.current = () => resolve(false);
+        wordTimerRef.current = window.setInterval(() => {
+          while (idx + 1 < block.words.length && audio.currentTime * 1000 >= block.words[idx + 1].start_time)
+            mark(++idx);
+        }, 40);
+        audio.currentTime = startWord.start_time / 1000;
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false);
+        audio.play().catch(() => finish(false));
       });
-
-      const latest = latestDataRef.current;
-      if (latest && !playingRef.current) {
-        await updatePdfState({
-          activeBlockId: latest.savedState.activeBlockId,
-          activeWordIndex: latest.savedState.activeWordIndex,
-          activeCharOffset: latest.savedState.activeCharOffset
-        });
+      if (session.current !== run) return;
+      if (!ok) {
+        setErrorMsg("Audio playback failed. Select a passage to try again.");
         break;
       }
     }
-
     stopAudioOnly();
   };
 
@@ -407,94 +408,68 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
     });
   };
 
-  const hasGutterJump =
-    data &&
-    data.orderedBlocks.findIndex((b) => b.blockId === "blk_col2_a") <
-      data.orderedBlocks.findIndex((b) => b.blockId === "blk_col1_b");
-
+  const bodyBlocks = data?.orderedBlocks.filter((b) => b.kind === "body") ?? [];
+  const hasGutterJump = bodyBlocks.some((block, i) => block.column === 2 && bodyBlocks[i + 1]?.column === 1);
+  const densePage = !!file && bodyBlocks.length > 10;
+  const twoColumns = bodyBlocks.some((b) => b.column === 2);
+  const totalWords = data?.orderedBlocks.reduce((n, b) => n + b.words.length, 0) ?? 0;
+  const progress =
+    activeBlock && data
+      ? data.orderedBlocks
+          .slice(
+            0,
+            data.orderedBlocks.findIndex((b) => b.blockId === activeBlock.blockId)
+          )
+          .reduce((n, b) => n + b.words.length, 0) +
+        data.savedState.activeWordIndex +
+        1
+      : 0;
+  const ratio = pdfRenderInfo ? pdfRenderInfo.pageWidthPt / pdfRenderInfo.pageHeightPt : 612 / 792;
   return (
-    <section aria-label="Reading Order Repair">
-      {/* Compact Audio & Reading-Order Toolbar Directly Above the PDF */}
-      <div className="toolbar-bar" data-testid="pdf-toolbar">
-        <div className="toolbar-group">
-          {!isPlaying ? (
-            <button
-              type="button"
-              className="btn btn-primary"
-              data-testid="pdf-play-btn"
-              onClick={() => void playSequence(false)}
-            >
-              Play
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              data-testid="pdf-pause-btn"
-              onClick={() => void pausePlayback()}
-            >
-              Pause
-            </button>
-          )}
-
-          <button
-            type="button"
-            className="btn btn-sm"
-            data-testid="pdf-speed-btn"
-            aria-label="Toggle playback speed"
-            onClick={() => setPlaybackSpeed((s) => (s === 1.0 ? 2.5 : 1.0))}
-          >
-            {playbackSpeed}x
-          </button>
-
-          <span className="toolbar-divider" aria-hidden="true" />
-
-          <div className="segmented" role="group" aria-label="Reading order">
-            <button
-              type="button"
-              data-testid="order-mode-row"
-              className={`segment-btn ${data?.savedState.orderMode === "row" ? "active-danger" : ""}`}
-              onClick={() => void handleOrderMode("row")}
-            >
-              Row order
-            </button>
-            <button
-              type="button"
-              data-testid="order-mode-column"
-              className={`segment-btn ${data?.savedState.orderMode === "column" ? "active-success" : ""}`}
-              onClick={() => void handleOrderMode("column")}
-            >
-              Column order
-            </button>
-          </div>
-
-          <label className="toggle-checkbox">
-            <input
-              type="checkbox"
-              data-testid="toggle-skip-header-footer"
-              checked={Boolean(data?.savedState.skipHeaderFooter)}
-              onChange={() => void handleToggleSkip()}
-            />
-            <span>Skip headers and footers</span>
-          </label>
+    <section className={file ? "reader rd-local" : "reader"} aria-label="Reading Order Repair">
+      <div className="rd-head" data-testid="pdf-toolbar">
+        <div>
+          <h2 className="view-title">Repair reading order</h2>
+          <p>
+            {file
+              ? file.name + " · First page only · On this device"
+              : "Select a word to listen from there. Your place saves automatically."}
+          </p>
         </div>
-
-        <div className="toolbar-group">
-          <span
-            className={`pill ${hasGutterJump ? "pill-warning" : "pill-success"}`}
-            data-testid="pdf-order-status"
-          >
-            {hasGutterJump ? "Warning: jumps gutter" : "Continuous columns"}
-          </span>
-          {data && (
-            <span className="pill pill-accent tabular" data-testid="pdf-anchor-banner">
-              {activeBlock?.label ?? data.savedState.activeBlockId} · word #
-              {data.savedState.activeWordIndex + 1} (&ldquo;{activeWord?.value ?? ""}&rdquo;)
-            </span>
+        <div className="rd-controls">
+          {file && (
+            <button className="btn" onClick={() => setFile(null)}>
+              Use sample
+            </button>
           )}
+          <label className="btn rd-upload">
+            Open PDF
+            <input
+              aria-label="Open PDF"
+              type="file"
+              accept="application/pdf,.pdf"
+              onChange={(e) => {
+                const chosen = e.target.files?.[0];
+                if (chosen) setFile(chosen);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <div className="rd-switch" role="group" aria-label="Reading order">
+            {(["row", "column"] as const).map((mode) => (
+              <button
+                key={mode}
+                data-testid={"order-mode-" + mode}
+                aria-pressed={data?.savedState.orderMode === mode}
+                disabled={!data || (mode === "column" && !twoColumns)}
+                onClick={() => void handleOrderMode(mode)}
+              >
+                {mode === "row" ? "Row order" : "Column order"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-
       {errorMsg && (
         <div className="verdict-card fail" role="alert">
           {errorMsg}
@@ -510,14 +485,65 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
             </div>
           )}
 
-          <div className="pdf-canvas-stage" data-testid="pdf-canvas-stage">
+          <div
+            className="pdf-canvas-stage"
+            style={{ aspectRatio: ratio, maxWidth: "calc(var(--sheet-height) * " + ratio + ")" }}
+            data-testid="pdf-canvas-stage"
+          >
             <canvas
               ref={canvasRef}
               className="pdf-real-canvas"
               data-testid="real-pdf-canvas"
-              aria-label="Rendered two-column synthetic PDF page"
+              aria-label={data?.title ?? "PDF page"}
             />
 
+            {loading && (
+              <div className="rd-loading" role="status">
+                Rendering page…
+              </div>
+            )}
+            {twoColumns && (
+              <svg className="rd-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                {bodyBlocks.slice(1).map((block, i) => {
+                  const prev = bodyBlocks[i],
+                    a = prev.box,
+                    b = block.box;
+                  const across = prev.column !== block.column,
+                    reverse = prev.column > block.column;
+                  if (!prev.column || !block.column || (densePage && prev.blockId !== selectedListBlockId))
+                    return null;
+                  const right = prev.column === 1;
+                  const x1 = across ? a.xPct + (right ? a.wPct : 0) : a.xPct + (file ? 2 : a.wPct - 2);
+                  const y1 = across ? a.yPct + a.hPct * (reverse ? 0.72 : 0.37) : a.yPct + a.hPct;
+                  const x2 = across ? b.xPct + (right ? 0 : b.wPct) : b.xPct + (file ? 2 : b.wPct - 2);
+                  const y2 = across ? b.yPct + b.hPct * (reverse ? 0.72 : 0.37) : b.yPct;
+                  const color = hasGutterJump && across ? "#e64c36" : "var(--accent)";
+                  return (
+                    <g key={prev.blockId + block.blockId} stroke={color} fill="none" strokeWidth=".5">
+                      <path
+                        d={
+                          across
+                            ? "M" + x1 + " " + y1 + " H" + (x1 + x2) / 2 + " V" + y2 + " H" + x2
+                            : "M" + x1 + " " + y1 + " L" + x2 + " " + y2
+                        }
+                      />
+                      <path
+                        transform={
+                          "translate(" +
+                          x2 +
+                          " " +
+                          y2 +
+                          ") rotate(" +
+                          (across ? (reverse ? 180 : 0) : y2 > y1 ? 90 : -90) +
+                          ")"
+                        }
+                        d="M-1.5 -1 L0 0 L-1.5 1"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+            )}
             <div className="pdf-overlay-layer" data-testid="pdf-overlay-layer">
               {data?.blocks.map((block) => {
                 const orderNum = orderIndexMap.get(block.blockId);
@@ -540,16 +566,13 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
                       height: `${block.box.hPct}%`
                     }}
                   >
-                    <div className="pdf-overlay-chip">
+                    <div className="pdf-overlay-chip" hidden={densePage && !isLinked && !isAnchored}>
                       <span className={`order-badge ${isSkipped ? "skipped" : ""}`}>
                         {isSkipped ? "SKIP" : orderNum}
                       </span>
                     </div>
                     {block.hasProtectedInlineData && (
-                      <span
-                        className="pdf-overlay-inline-pill"
-                        data-testid="protected-inline-badge"
-                      >
+                      <span className="pdf-overlay-inline-pill" data-testid="protected-inline-badge">
                         Kept: {block.hasProtectedInlineData}
                       </span>
                     )}
@@ -562,9 +585,10 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
                   data?.savedState.activeBlockId === spot.block.blockId &&
                   data?.savedState.activeWordIndex === spot.wordIndex;
                 const isProtectedToken =
-                  spot.wordValue.includes("(n") ||
-                  spot.wordValue === "=" ||
-                  spot.wordValue.includes("412)");
+                  !!spot.block.hasProtectedInlineData &&
+                  (spot.wordValue.includes("(n") ||
+                    spot.wordValue === "=" ||
+                    spot.wordValue.includes("412)"));
 
                 return (
                   <button
@@ -582,6 +606,20 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
                       width: `${spot.box.wPct}%`,
                       height: `${spot.box.hPct}%`
                     }}
+                    disabled={!orderIndexMap.has(spot.block.blockId)}
+                    tabIndex={isWordActive ? 0 : -1}
+                    onKeyDown={(e) => {
+                      const target =
+                        spot.wordIndex + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0);
+                      if (target === spot.wordIndex || !spot.block.words[target]) return;
+                      e.preventDefault();
+                      const sibling =
+                        e.key === "ArrowRight"
+                          ? e.currentTarget.nextElementSibling
+                          : e.currentTarget.previousElementSibling;
+                      if (sibling instanceof HTMLButtonElement) sibling.focus();
+                      void handleAnchorSelect(spot.block, target);
+                    }}
                     onClick={() => void handleAnchorSelect(spot.block, spot.wordIndex)}
                   />
                 );
@@ -590,25 +628,52 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
           </div>
         </div>
 
-        <div className="card" style={{ marginBottom: 0 }}>
-          <div className="card-header">
+        <div className="rd-side">
+          <div className={"rd-suggest " + (hasGutterJump ? "rd-warning" : "")}>
             <div>
-              <h2 className="card-title">Reading sequence</h2>
-              <p className="card-desc">
-                Select a block to highlight it on the PDF, or reorder with ↑ / ↓ keys.
+              <strong data-testid="pdf-order-status">
+                {!data
+                  ? "Reading order"
+                  : hasGutterJump
+                    ? "Reading jumps across columns"
+                    : twoColumns
+                      ? "Continuous columns"
+                      : "Single column"}
+              </strong>
+              <p>
+                {!data
+                  ? "Choose a text PDF or use the sample."
+                  : hasGutterJump
+                    ? "Finish the left column before starting the right."
+                    : twoColumns
+                      ? "The left column finishes before the right begins."
+                      : "Review the detected sections before listening."}
               </p>
             </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              data-testid="pdf-play-from-start"
-              disabled={isPlaying}
-              onClick={() => void playSequence(true)}
-            >
-              Play from #1
-            </button>
+            {hasGutterJump && (
+              <button
+                className="btn btn-primary"
+                data-testid="repair-order"
+                onClick={() => void handleOrderMode("column")}
+              >
+                Repair order
+              </button>
+            )}
           </div>
-
+          <div className="rd-heading">
+            <h3>Reading sequence</h3>
+            {!file && (
+              <label className="toggle-checkbox">
+                <input
+                  type="checkbox"
+                  data-testid="toggle-skip-header-footer"
+                  checked={Boolean(data?.savedState.skipHeaderFooter)}
+                  onChange={() => void handleToggleSkip()}
+                />{" "}
+                Skip headers and footers
+              </label>
+            )}
+          </div>
           <div className="sequence-list" data-testid="pdf-sequence-list">
             {data?.orderedBlocks.map((block, index) => {
               const isAnchored = data.savedState.activeBlockId === block.blockId;
@@ -617,14 +682,43 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
                 <div
                   key={block.blockId}
                   tabIndex={0}
+                  draggable
+                  data-drop={dropTarget === block.blockId}
+                  onDragStart={(event) => {
+                    setDragged(block.blockId);
+                    event.dataTransfer.setData("text/plain", block.blockId);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragged) {
+                      event.preventDefault();
+                      setDropTarget(block.blockId);
+                    }
+                  }}
+                  onDragEnd={() => {
+                    setDragged(null);
+                    setDropTarget(null);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragged && dragged !== block.blockId)
+                      void handleMoveBlock(
+                        dragged,
+                        index - data.orderedBlocks.findIndex((b) => b.blockId === dragged)
+                      );
+                    setDragged(null);
+                    setDropTarget(null);
+                  }}
                   data-testid={`seq-item-${block.blockId}`}
-                  className={`sequence-item ${isAnchored ? "active" : ""} ${
-                    isSelected ? "selected" : ""
-                  }`}
+                  className={`sequence-item ${isAnchored ? "active" : ""} ${isSelected ? "selected" : ""}`}
                   onMouseEnter={() => setSelectedListBlockId(block.blockId)}
                   onFocus={() => setSelectedListBlockId(block.blockId)}
                   onClick={() => void handleAnchorSelect(block, 0)}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void handleAnchorSelect(block, 0);
+                    }
                     if (e.key === "ArrowUp") {
                       e.preventDefault();
                       void handleMoveBlock(block.blockId, -1);
@@ -668,6 +762,50 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
               );
             })}
           </div>
+          <p className="rd-help">Drag to reorder or focus a section and press ↑ or ↓.</p>
+          <div className="rd-player" role="group" aria-label="PDF playback">
+            <button
+              type="button"
+              className="rd-start"
+              data-testid="pdf-play-from-start"
+              title="Play from the beginning"
+              aria-label="Play from the beginning"
+              disabled={!data || isPlaying}
+              onClick={() => void playSequence(true)}
+            >
+              ↤
+            </button>
+            <button
+              type="button"
+              className="rd-play"
+              data-testid={isPlaying ? "pdf-pause-btn" : "pdf-play-btn"}
+              disabled={!data}
+              onClick={() => (isPlaying ? void pausePlayback() : void playSequence(false))}
+            >
+              {isPlaying ? "Ⅱ　Pause" : "▶　Play"}
+            </button>
+            <div className="rd-track">
+              <span data-testid="pdf-anchor-banner">
+                {activeBlock?.label} · word #{(data?.savedState.activeWordIndex ?? 0) + 1} (“
+                {activeWord?.value}”)
+              </span>
+              <progress aria-label="Reading progress" value={progress} max={totalWords || 1} />
+            </div>
+            <button
+              type="button"
+              className="rd-speed"
+              data-testid="pdf-speed-btn"
+              disabled={isPlaying && !!file}
+              aria-label="Toggle playback speed"
+              onClick={() => {
+                const speed = playbackSpeed === 1 ? 2.5 : 1;
+                setPlaybackSpeed(speed);
+                if (audioElRef.current) audioElRef.current.playbackRate = speed;
+              }}
+            >
+              {playbackSpeed}×
+            </button>
+          </div>
         </div>
       </div>
 
@@ -676,13 +814,12 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
         <summary>
           <span>Technical details</span>
           <span className="pill pill-neutral mono">
-            {data?.savedState.orderMode.toUpperCase() ?? "ROW"} ·{" "}
-            {data?.savedState.activeBlockId ?? "—"}
+            {data?.savedState.orderMode.toUpperCase() ?? "ROW"} · {data?.savedState.activeBlockId ?? "—"}
           </span>
         </summary>
         <div className="tech-drawer-body">
           <div className="toolbar-group">
-            {data && (
+            {data?.pdfUrl && (
               <a
                 href={data.pdfUrl}
                 target="_blank"
@@ -704,15 +841,15 @@ export const ReadingOrderRepairView: React.FC<{ resetEpoch: number }> = ({ reset
             </button>
             {pdfRenderInfo && (
               <span className="pill pill-neutral mono">
-                PDF {pdfRenderInfo.pageWidthPt}×{pdfRenderInfo.pageHeightPt}pt ·{" "}
-                {pdfRenderInfo.byteLength} bytes
+                PDF {pdfRenderInfo.pageWidthPt}×{pdfRenderInfo.pageHeightPt}pt · {pdfRenderInfo.byteLength}{" "}
+                bytes
               </span>
             )}
           </div>
 
           {data && (
             <div className="card-desc mono" style={{ margin: 0 }}>
-              SQLite anchor: {data.savedState.activeBlockId} · word index{" "}
+              {file ? "Session" : "SQLite"} anchor · {data.savedState.activeBlockId} · word index{" "}
               {data.savedState.activeWordIndex} · char offset {data.savedState.activeCharOffset}
             </div>
           )}

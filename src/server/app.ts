@@ -133,11 +133,18 @@ export function createApp(store: SpeechifyWorkbenchStore): Express {
   const handleStreamWithTimestamps = async (req: Request, res: Response) => {
     const body = (req.body ?? {}) as {
       scenario?: StreamScenario;
+      _harnessDelayMs?: number;
+      _harnessDropAfter?: number;
       input?: string;
       voice_id?: string;
       audio_format?: string;
     };
 
+    const { _harnessDelayMs: delayMs = 0, _harnessDropAfter: dropAfter = 2 } = body;
+    if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > 2000 || ![1, 2].includes(dropAfter)) {
+      res.status(400).json({ error: "Choose 0–2000 ms of delay and drop after sentence 1 or 2." });
+      return;
+    }
     const rawScenario = body.scenario;
     const scenario: StreamScenario =
       rawScenario === "mid_stream_disconnect" || rawScenario === "marks_only_final_chunk"
@@ -170,18 +177,18 @@ export function createApp(store: SpeechifyWorkbenchStore): Express {
     res.flushHeaders?.();
 
     const startIdx = Math.max(0, resumeAfterChunk + 1);
-    const shouldDropAfterChunk1 =
+    const shouldDrop =
       scenario === "mid_stream_disconnect" && attempt === 1 && resumeAfterChunk < 0;
 
     for (let idx = startIdx; idx < chunks.length; idx += 1) {
-      if (res.writableEnded) {
+      if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (res.writableEnded || res.destroyed) {
         return;
       }
       res.write(formatSseEvent("speech.chunk", chunks[idx]));
 
-      // Simulate a deterministic mid-stream transport drop after chunk 1 (s2) on the initial request.
       // No `speech.done` event is emitted before closing, forcing client reconnect handling.
-      if (shouldDropAfterChunk1 && idx === 1) {
+      if (shouldDrop && idx + 1 === dropAfter) {
         res.end();
         return;
       }

@@ -7,15 +7,29 @@ import { StreamingSandboxView } from "./components/StreamingSandboxView";
 type TabId = "streaming" | "pdf" | "dictation";
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabId>("streaming");
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    const tab = new URLSearchParams(location.search).get("view");
+    return tab === "pdf" || tab === "dictation" ? tab : "streaming";
+  });
+  const [error, setError] = useState("");
+  function navigate(tab: TabId) {
+    const url = new URL(location.href);
+    url.searchParams.set("view", tab);
+    history.replaceState(null, "", url);
+    setActiveTab(tab);
+    window.scrollTo(0, 0);
+  }
   const [resetEpoch, setResetEpoch] = useState(0);
   const [resetting, setResetting] = useState(false);
 
   const handleReset = async () => {
     setResetting(true);
     try {
+      setError("");
       await resetWorkbenchDemo();
       setResetEpoch((n) => n + 1);
+    } catch {
+      setError("Could not reset the samples. Check the local server and try again.");
     } finally {
       setResetting(false);
     }
@@ -27,12 +41,21 @@ export const App: React.FC = () => {
         <div className="topbar-inner">
           <div className="brand-group">
             <div className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
-                <path d="M4 12v0M8 8v8M12 5v14M16 9v6M20 12v0" />
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              >
+                <path d="M2 11v2M7 7v10M12 3v18M17 6v12M22 10v4" />
               </svg>
             </div>
-            <h1 className="brand-title">Speechify Voice Workbench</h1>
-            <span className="prototype-tag">Independent prototype</span>
+            <h1 className="brand-title">
+              Speechify <span>Lab</span>
+            </h1>
           </div>
 
           <nav className="tab-nav" aria-label="Workbench demos">
@@ -41,9 +64,9 @@ export const App: React.FC = () => {
               data-testid="tab-streaming"
               aria-current={activeTab === "streaming" ? "page" : undefined}
               className={`tab-btn ${activeTab === "streaming" ? "active" : ""}`}
-              onClick={() => setActiveTab("streaming")}
+              onClick={() => navigate("streaming")}
             >
-              Streaming API Sandbox
+              Streaming
             </button>
 
             <button
@@ -51,9 +74,9 @@ export const App: React.FC = () => {
               data-testid="tab-pdf"
               aria-current={activeTab === "pdf" ? "page" : undefined}
               className={`tab-btn ${activeTab === "pdf" ? "active" : ""}`}
-              onClick={() => setActiveTab("pdf")}
+              onClick={() => navigate("pdf")}
             >
-              Reading Order Repair
+              PDF reader
             </button>
 
             <button
@@ -61,13 +84,14 @@ export const App: React.FC = () => {
               data-testid="tab-dictation"
               aria-current={activeTab === "dictation" ? "page" : undefined}
               className={`tab-btn ${activeTab === "dictation" ? "active" : ""}`}
-              onClick={() => setActiveTab("dictation")}
+              onClick={() => navigate("dictation")}
             >
-              Dictation Review
+              Dictation
             </button>
           </nav>
 
           <div className="topbar-actions">
+            <span className="prototype-tag">Local prototype</span>
             <button
               type="button"
               className="btn btn-sm"
@@ -82,6 +106,7 @@ export const App: React.FC = () => {
       </header>
 
       <main className="app-shell">
+        {error && <p role="alert">{error}</p>}
         {activeTab === "streaming" && <StreamingSandboxView resetEpoch={resetEpoch} />}
         {activeTab === "pdf" && <ReadingOrderRepairView resetEpoch={resetEpoch} />}
         {activeTab === "dictation" && <MockComposerView resetEpoch={resetEpoch} />}

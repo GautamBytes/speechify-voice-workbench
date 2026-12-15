@@ -17,66 +17,67 @@
           "start": 0,
           "end": 5,
           "start_time": 0,
-          "end_time": 282,
+          "end_time": 330,
           "value": "Voice"
         },
         {
           "type": "word",
           "start": 6,
           "end": 15,
-          "start_time": 282,
-          "end_time": 790,
+          "start_time": 330,
+          "end_time": 660,
           "value": "streaming"
         },
         {
           "type": "word",
           "start": 16,
           "end": 24,
-          "start_time": 790,
-          "end_time": 1241,
+          "start_time": 660,
+          "end_time": 1100,
           "value": "delivers"
         },
         {
           "type": "word",
           "start": 25,
           "end": 30,
-          "start_time": 1241,
-          "end_time": 1523,
+          "start_time": 1100,
+          "end_time": 1470,
           "value": "audio"
         },
         {
           "type": "word",
           "start": 31,
           "end": 34,
-          "start_time": 1523,
-          "end_time": 1692,
+          "start_time": 1470,
+          "end_time": 1680,
           "value": "and"
         },
         {
           "type": "word",
           "start": 35,
           "end": 39,
-          "start_time": 1692,
-          "end_time": 1918,
+          "start_time": 1680,
+          "end_time": 1880,
           "value": "word"
         },
         {
           "type": "word",
           "start": 40,
           "end": 50,
-          "start_time": 1918,
-          "end_time": 2482,
+          "start_time": 1880,
+          "end_time": 2560,
           "value": "timestamps"
         },
         {
           "type": "word",
           "start": 51,
           "end": 60,
-          "start_time": 2482,
+          "start_time": 2560,
           "end_time": 2990,
           "value": "together."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "sentenceId": "s2",
@@ -93,74 +94,75 @@
           "start": 61,
           "end": 65,
           "start_time": 2990,
-          "end_time": 3242,
+          "end_time": 3160,
           "value": "When"
         },
         {
           "type": "word",
           "start": 66,
           "end": 67,
-          "start_time": 3242,
-          "end_time": 3368,
+          "start_time": 3160,
+          "end_time": 3330,
           "value": "a"
         },
         {
           "type": "word",
           "start": 68,
           "end": 78,
-          "start_time": 3368,
-          "end_time": 3999,
+          "start_time": 3330,
+          "end_time": 3700,
           "value": "connection"
         },
         {
           "type": "word",
           "start": 79,
           "end": 84,
-          "start_time": 3999,
-          "end_time": 4315,
+          "start_time": 3700,
+          "end_time": 4060,
           "value": "drops"
         },
         {
           "type": "word",
           "start": 85,
           "end": 98,
-          "start_time": 4315,
-          "end_time": 5136,
+          "start_time": 4060,
+          "end_time": 5110,
           "value": "mid-sentence,"
         },
         {
           "type": "word",
           "start": 99,
           "end": 104,
-          "start_time": 5136,
-          "end_time": 5452,
+          "start_time": 5110,
+          "end_time": 5360,
           "value": "naive"
         },
         {
           "type": "word",
           "start": 105,
           "end": 112,
-          "start_time": 5452,
-          "end_time": 5894,
+          "start_time": 5360,
+          "end_time": 5860,
           "value": "retries"
         },
         {
           "type": "word",
           "start": 113,
           "end": 119,
-          "start_time": 5894,
-          "end_time": 6273,
+          "start_time": 5860,
+          "end_time": 6170,
           "value": "repeat"
         },
         {
           "type": "word",
           "start": 120,
           "end": 126,
-          "start_time": 6273,
+          "start_time": 6170,
           "end_time": 6651,
           "value": "words."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "sentenceId": "s3",
@@ -177,66 +179,67 @@
           "start": 127,
           "end": 136,
           "start_time": 6651,
-          "end_time": 7154,
+          "end_time": 7211,
           "value": "Confirmed"
         },
         {
           "type": "word",
           "start": 137,
           "end": 147,
-          "start_time": 7154,
-          "end_time": 7713,
+          "start_time": 7211,
+          "end_time": 7561,
           "value": "boundaries"
         },
         {
           "type": "word",
           "start": 148,
           "end": 152,
-          "start_time": 7713,
-          "end_time": 7936,
+          "start_time": 7561,
+          "end_time": 7911,
           "value": "keep"
         },
         {
           "type": "word",
           "start": 153,
           "end": 161,
-          "start_time": 7936,
-          "end_time": 8383,
+          "start_time": 7911,
+          "end_time": 8251,
           "value": "playback"
         },
         {
           "type": "word",
           "start": 162,
           "end": 165,
-          "start_time": 8383,
-          "end_time": 8551,
+          "start_time": 8251,
+          "end_time": 8521,
           "value": "and"
         },
         {
           "type": "word",
           "start": 166,
           "end": 171,
-          "start_time": 8551,
-          "end_time": 8830,
+          "start_time": 8521,
+          "end_time": 8891,
           "value": "final"
         },
         {
           "type": "word",
           "start": 172,
           "end": 182,
-          "start_time": 8830,
-          "end_time": 9389,
+          "start_time": 8891,
+          "end_time": 9291,
           "value": "highlights"
         },
         {
           "type": "word",
           "start": 183,
           "end": 191,
-          "start_time": 9389,
+          "start_time": 9291,
           "end_time": 9835,
           "value": "aligned."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     }
   ],
   "pdfBlocks": [
@@ -261,66 +264,67 @@
           "start": 0,
           "end": 7,
           "start_time": 0,
-          "end_time": 619,
+          "end_time": 320,
           "value": "Journal"
         },
         {
           "type": "word",
           "start": 8,
           "end": 10,
-          "start_time": 619,
-          "end_time": 796,
+          "start_time": 320,
+          "end_time": 470,
           "value": "of"
         },
         {
           "type": "word",
           "start": 11,
           "end": 18,
-          "start_time": 796,
-          "end_time": 1415,
+          "start_time": 470,
+          "end_time": 750,
           "value": "Applied"
         },
         {
           "type": "word",
           "start": 19,
           "end": 28,
-          "start_time": 1415,
-          "end_time": 2211,
+          "start_time": 750,
+          "end_time": 1710,
           "value": "Literacy,"
         },
         {
           "type": "word",
           "start": 29,
           "end": 35,
-          "start_time": 2211,
-          "end_time": 2742,
+          "start_time": 1710,
+          "end_time": 2100,
           "value": "Volume"
         },
         {
           "type": "word",
           "start": 36,
           "end": 39,
-          "start_time": 2742,
-          "end_time": 3007,
+          "start_time": 2100,
+          "end_time": 2920,
           "value": "14,"
         },
         {
           "type": "word",
           "start": 40,
           "end": 44,
-          "start_time": 3007,
-          "end_time": 3361,
+          "start_time": 2920,
+          "end_time": 3230,
           "value": "Page"
         },
         {
           "type": "word",
           "start": 45,
           "end": 47,
-          "start_time": 3361,
+          "start_time": 3230,
           "end_time": 3539,
           "value": "2."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "blockId": "blk_col1_a",
@@ -344,114 +348,115 @@
           "start": 0,
           "end": 14,
           "start_time": 0,
-          "end_time": 1053,
+          "end_time": 750,
           "value": "Audio-assisted"
         },
         {
           "type": "word",
           "start": 15,
           "end": 22,
-          "start_time": 1053,
-          "end_time": 1580,
+          "start_time": 750,
+          "end_time": 1120,
           "value": "reading"
         },
         {
           "type": "word",
           "start": 23,
           "end": 29,
-          "start_time": 1580,
-          "end_time": 2031,
+          "start_time": 1120,
+          "end_time": 1400,
           "value": "helped"
         },
         {
           "type": "word",
           "start": 30,
           "end": 35,
-          "start_time": 2031,
-          "end_time": 2407,
+          "start_time": 1400,
+          "end_time": 1750,
           "value": "adult"
         },
         {
           "type": "word",
           "start": 36,
           "end": 44,
-          "start_time": 2407,
-          "end_time": 3009,
+          "start_time": 1750,
+          "end_time": 2380,
           "value": "learners"
         },
         {
           "type": "word",
           "start": 45,
           "end": 47,
-          "start_time": 3009,
-          "end_time": 3159,
+          "start_time": 2380,
+          "end_time": 2620,
           "value": "(n"
         },
         {
           "type": "word",
           "start": 48,
           "end": 49,
-          "start_time": 3159,
-          "end_time": 3309,
+          "start_time": 2620,
+          "end_time": 3010,
           "value": "="
         },
         {
           "type": "word",
           "start": 50,
           "end": 54,
-          "start_time": 3309,
-          "end_time": 3610,
+          "start_time": 3010,
+          "end_time": 4190,
           "value": "412)"
         },
         {
           "type": "word",
           "start": 55,
           "end": 63,
-          "start_time": 3610,
-          "end_time": 4212,
+          "start_time": 4190,
+          "end_time": 4550,
           "value": "maintain"
         },
         {
           "type": "word",
           "start": 64,
           "end": 70,
-          "start_time": 4212,
-          "end_time": 4663,
+          "start_time": 4550,
+          "end_time": 5140,
           "value": "steady"
         },
         {
           "type": "word",
           "start": 71,
           "end": 84,
-          "start_time": 4663,
-          "end_time": 5641,
+          "start_time": 5140,
+          "end_time": 5700,
           "value": "comprehension"
         },
         {
           "type": "word",
           "start": 85,
           "end": 91,
-          "start_time": 5641,
-          "end_time": 6092,
+          "start_time": 5700,
+          "end_time": 6070,
           "value": "across"
         },
         {
           "type": "word",
           "start": 92,
           "end": 96,
-          "start_time": 6092,
-          "end_time": 6393,
+          "start_time": 6070,
+          "end_time": 6440,
           "value": "long"
         },
         {
           "type": "word",
           "start": 97,
           "end": 105,
-          "start_time": 6393,
+          "start_time": 6440,
           "end_time": 6997,
           "value": "reports."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "blockId": "blk_col2_a",
@@ -474,90 +479,91 @@
           "start": 0,
           "end": 12,
           "start_time": 0,
-          "end_time": 691,
+          "end_time": 780,
           "value": "Participants"
         },
         {
           "type": "word",
           "start": 13,
           "end": 18,
-          "start_time": 691,
-          "end_time": 979,
+          "start_time": 780,
+          "end_time": 1190,
           "value": "using"
         },
         {
           "type": "word",
           "start": 19,
           "end": 31,
-          "start_time": 979,
-          "end_time": 1670,
+          "start_time": 1190,
+          "end_time": 1620,
           "value": "synchronized"
         },
         {
           "type": "word",
           "start": 32,
           "end": 36,
-          "start_time": 1670,
-          "end_time": 1900,
+          "start_time": 1620,
+          "end_time": 2010,
           "value": "word"
         },
         {
           "type": "word",
           "start": 37,
           "end": 47,
-          "start_time": 1900,
-          "end_time": 2475,
+          "start_time": 2010,
+          "end_time": 2440,
           "value": "highlights"
         },
         {
           "type": "word",
           "start": 48,
           "end": 56,
-          "start_time": 2475,
-          "end_time": 2935,
+          "start_time": 2440,
+          "end_time": 2840,
           "value": "finished"
         },
         {
           "type": "word",
           "start": 57,
           "end": 62,
-          "start_time": 2935,
-          "end_time": 3223,
+          "start_time": 2840,
+          "end_time": 3110,
           "value": "dense"
         },
         {
           "type": "word",
           "start": 63,
           "end": 71,
-          "start_time": 3223,
-          "end_time": 3683,
+          "start_time": 3110,
+          "end_time": 3600,
           "value": "handouts"
         },
         {
           "type": "word",
           "start": 72,
           "end": 82,
-          "start_time": 3683,
-          "end_time": 4258,
+          "start_time": 3600,
+          "end_time": 4120,
           "value": "twenty-two"
         },
         {
           "type": "word",
           "start": 83,
           "end": 90,
-          "start_time": 4258,
-          "end_time": 4661,
+          "start_time": 4120,
+          "end_time": 4570,
           "value": "percent"
         },
         {
           "type": "word",
           "start": 91,
           "end": 98,
-          "start_time": 4661,
+          "start_time": 4570,
           "end_time": 5064,
           "value": "faster."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "blockId": "blk_col1_b",
@@ -580,98 +586,99 @@
           "start": 0,
           "end": 12,
           "start_time": 0,
-          "end_time": 674,
+          "end_time": 770,
           "value": "Column-aware"
         },
         {
           "type": "word",
           "start": 13,
           "end": 22,
-          "start_time": 674,
-          "end_time": 1179,
+          "start_time": 770,
+          "end_time": 1140,
           "value": "narration"
         },
         {
           "type": "word",
           "start": 23,
           "end": 27,
-          "start_time": 1179,
-          "end_time": 1404,
+          "start_time": 1140,
+          "end_time": 1400,
           "value": "kept"
         },
         {
           "type": "word",
           "start": 28,
           "end": 32,
-          "start_time": 1404,
-          "end_time": 1629,
+          "start_time": 1400,
+          "end_time": 1630,
           "value": "each"
         },
         {
           "type": "word",
           "start": 33,
           "end": 41,
-          "start_time": 1629,
-          "end_time": 2078,
+          "start_time": 1630,
+          "end_time": 2010,
           "value": "clinical"
         },
         {
           "type": "word",
           "start": 42,
           "end": 49,
-          "start_time": 2078,
-          "end_time": 2471,
+          "start_time": 2010,
+          "end_time": 2460,
           "value": "finding"
         },
         {
           "type": "word",
           "start": 50,
           "end": 56,
-          "start_time": 2471,
-          "end_time": 2808,
+          "start_time": 2460,
+          "end_time": 2800,
           "value": "intact"
         },
         {
           "type": "word",
           "start": 57,
           "end": 64,
-          "start_time": 2808,
-          "end_time": 3201,
+          "start_time": 2800,
+          "end_time": 3260,
           "value": "without"
         },
         {
           "type": "word",
           "start": 65,
           "end": 73,
-          "start_time": 3201,
-          "end_time": 3650,
+          "start_time": 3260,
+          "end_time": 3630,
           "value": "crossing"
         },
         {
           "type": "word",
           "start": 74,
           "end": 77,
-          "start_time": 3650,
-          "end_time": 3818,
+          "start_time": 3630,
+          "end_time": 3830,
           "value": "the"
         },
         {
           "type": "word",
           "start": 78,
           "end": 82,
-          "start_time": 3818,
-          "end_time": 4043,
+          "start_time": 3830,
+          "end_time": 4040,
           "value": "page"
         },
         {
           "type": "word",
           "start": 83,
           "end": 90,
-          "start_time": 4043,
+          "start_time": 4040,
           "end_time": 4437,
           "value": "gutter."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "blockId": "blk_col2_b",
@@ -694,106 +701,107 @@
           "start": 0,
           "end": 9,
           "start_time": 0,
-          "end_time": 485,
+          "end_time": 550,
           "value": "Listeners"
         },
         {
           "type": "word",
           "start": 10,
           "end": 14,
-          "start_time": 485,
-          "end_time": 701,
+          "start_time": 550,
+          "end_time": 870,
           "value": "also"
         },
         {
           "type": "word",
           "start": 15,
           "end": 23,
-          "start_time": 701,
-          "end_time": 1132,
+          "start_time": 870,
+          "end_time": 1260,
           "value": "reported"
         },
         {
           "type": "word",
           "start": 24,
           "end": 29,
-          "start_time": 1132,
-          "end_time": 1402,
+          "start_time": 1260,
+          "end_time": 1570,
           "value": "lower"
         },
         {
           "type": "word",
           "start": 30,
           "end": 37,
-          "start_time": 1402,
-          "end_time": 1779,
+          "start_time": 1570,
+          "end_time": 1900,
           "value": "fatigue"
         },
         {
           "type": "word",
           "start": 38,
           "end": 42,
-          "start_time": 1779,
-          "end_time": 1995,
+          "start_time": 1900,
+          "end_time": 2220,
           "value": "when"
         },
         {
           "type": "word",
           "start": 43,
           "end": 50,
-          "start_time": 1995,
-          "end_time": 2372,
+          "start_time": 2220,
+          "end_time": 2450,
           "value": "headers"
         },
         {
           "type": "word",
           "start": 51,
           "end": 54,
-          "start_time": 2372,
-          "end_time": 2534,
+          "start_time": 2450,
+          "end_time": 2650,
           "value": "and"
         },
         {
           "type": "word",
           "start": 55,
           "end": 59,
-          "start_time": 2534,
-          "end_time": 2750,
+          "start_time": 2650,
+          "end_time": 2910,
           "value": "page"
         },
         {
           "type": "word",
           "start": 60,
           "end": 67,
-          "start_time": 2750,
-          "end_time": 3127,
+          "start_time": 2910,
+          "end_time": 3210,
           "value": "numbers"
         },
         {
           "type": "word",
           "start": 68,
           "end": 72,
-          "start_time": 3127,
-          "end_time": 3343,
+          "start_time": 3210,
+          "end_time": 3450,
           "value": "were"
         },
         {
           "type": "word",
           "start": 73,
           "end": 80,
-          "start_time": 3343,
-          "end_time": 3720,
+          "start_time": 3450,
+          "end_time": 3790,
           "value": "skipped"
         },
         {
           "type": "word",
           "start": 81,
           "end": 95,
-          "start_time": 3720,
+          "start_time": 3790,
           "end_time": 4476,
           "value": "automatically."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     },
     {
       "blockId": "blk_footer",
@@ -816,74 +824,75 @@
           "start": 0,
           "end": 9,
           "start_time": 0,
-          "end_time": 704,
+          "end_time": 520,
           "value": "Copyright"
         },
         {
           "type": "word",
           "start": 10,
           "end": 14,
-          "start_time": 704,
-          "end_time": 1017,
+          "start_time": 520,
+          "end_time": 1720,
           "value": "2026"
         },
         {
           "type": "word",
           "start": 15,
           "end": 22,
-          "start_time": 1017,
-          "end_time": 1565,
+          "start_time": 1720,
+          "end_time": 2030,
           "value": "Applied"
         },
         {
           "type": "word",
           "start": 23,
           "end": 31,
-          "start_time": 1565,
-          "end_time": 2191,
+          "start_time": 2030,
+          "end_time": 2630,
           "value": "Literacy"
         },
         {
           "type": "word",
           "start": 32,
           "end": 38,
-          "start_time": 2191,
-          "end_time": 2661,
+          "start_time": 2630,
+          "end_time": 3290,
           "value": "Press."
         },
         {
           "type": "word",
           "start": 39,
           "end": 49,
-          "start_time": 2661,
-          "end_time": 3444,
+          "start_time": 3290,
+          "end_time": 3660,
           "value": "Downloaded"
         },
         {
           "type": "word",
           "start": 50,
           "end": 53,
-          "start_time": 3444,
-          "end_time": 3679,
+          "start_time": 3660,
+          "end_time": 4000,
           "value": "for"
         },
         {
           "type": "word",
           "start": 54,
           "end": 62,
-          "start_time": 3679,
-          "end_time": 4305,
+          "start_time": 4000,
+          "end_time": 4380,
           "value": "personal"
         },
         {
           "type": "word",
           "start": 63,
           "end": 69,
-          "start_time": 4305,
+          "start_time": 4380,
           "end_time": 4774,
           "value": "study."
         }
-      ]
+      ],
+      "alignment": "audio_dtw"
     }
   ]
 }

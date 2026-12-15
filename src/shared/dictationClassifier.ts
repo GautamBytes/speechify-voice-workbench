@@ -1,8 +1,4 @@
-import type {
-  DictationFixture,
-  DictationReviewDecision,
-  MaterialChangeItem
-} from "./types.js";
+import type { DictationFixture, DictationReviewDecision, MaterialChangeItem } from "./types.js";
 
 export const DICTATION_FIXTURES: DictationFixture[] = [
   {
@@ -21,7 +17,8 @@ export const DICTATION_FIXTURES: DictationFixture[] = [
     polishedRewrite: "Keep the fee at $1,520 for the renewal.",
     safeOriginalCleaned: "Keep the fee at $1,250 for the renewal.",
     readbackAudioFile: "dictation_amount_raw.wav",
-    readbackText: "Original dictation: Keep the fee at one thousand two hundred fifty dollars for the renewal."
+    readbackText:
+      "Original dictation: Keep the fee at one thousand two hundred fifty dollars for the renewal."
   },
   {
     id: "material_negation_flip",
@@ -48,110 +45,153 @@ export const DICTATION_FIXTURES: DictationFixture[] = [
     polishedRewrite: "Set the budget to $4,500.",
     safeOriginalCleaned: "Set the budget to $4,500.",
     readbackAudioFile: "dictation_self_correction.wav",
-    readbackText: "Spoken self-correction: Set the budget to four thousand, actually make that four thousand five hundred dollars."
+    readbackText:
+      "Spoken self-correction: Set the budget to four thousand, actually make that four thousand five hundred dollars."
   }
 ];
 
-const CURRENCY_RE = /\$[\d,]+(?:\.\d{2})?/g;
-const NEGATION_RE = /\b(do not|don't|cannot|can't|will not|won't|never|no longer|not)\b/gi;
-const DATE_RE =
-  /\b(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}\b/gi;
-const SELF_CORRECTION_RE =
-  /\b(?:actually\s+make\s+that|sorry,?\s+make\s+that|no\s+wait,?\s+make\s+that|i\s+mean)\s+(.+)$/i;
-
-function normalizeToken(s: string): string {
-  return s.toLowerCase().replace(/\s+/g, " ").trim();
+type Category = "amount" | "quantity" | "date" | "negation";
+interface Fact {
+  category: Category;
+  text: string;
+  key: string;
+  index: number;
 }
 
-/**
- * Deterministic classifier separating harmless formatting edits (fast path) from
- * material semantic changes (amounts, negations, dates) and spoken self-corrections.
- */
+const number = String.raw`(?:\d{1,3}(?:,\d{2})*,\d{3}|\d+)(?:\.\d+)?`;
+const unit = String.raw`(?:[$€£₹¥]|\b(?:USD|EUR|GBP|INR|CAD|AUD|JPY)\b)`;
+const patterns: Record<Category, RegExp> = {
+  date: /\b(?:(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|tomorrow|yesterday|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})\b/gi,
+  amount: new RegExp("[-+−]?" + unit + "\\s*[-+−]?" + number + "|[-+−]?" + number + "\\s*" + unit, "gi"),
+  negation: /\b(?:do not|cannot|will not|\w+n['’]t|never|no longer|no|not|without)\b/gi,
+  quantity: new RegExp(
+    "[-+−]?" +
+      number +
+      "(?:\\s*(?:%|percent\\b))?|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|hundred|thousand|million)\\b",
+    "gi"
+  )
+};
+
+function normalize(s: string) {
+  return s
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replaceAll("−", "-")
+    .replace(/\bdon't\b/g, "do not")
+    .replace(/\bcan't\b/g, "cannot")
+    .replace(/\bwon't\b/g, "will not");
+}
+
+function facts(text: string): Fact[] {
+  const found: Fact[] = [];
+  let remaining = text;
+  for (const category of Object.keys(patterns) as Category[]) {
+    remaining = remaining.replace(patterns[category], (value: string, index: number) => {
+      const key = normalize(value)
+        .replace(/[,\s]/g, "")
+        .replace(/percent$/, "%")
+        .replace(/\.0+(?=\D|$)/, "");
+      found.push({ category, text: value, key, index });
+      return " ".repeat(value.length);
+    });
+  }
+  return found.sort((a, b) => a.index - b.index);
+}
+
+function wording(text: string, items: Fact[]) {
+  let result = text;
+  for (const f of [...items].reverse()) {
+    result = result.slice(0, f.index) + " " + f.key + " " + result.slice(f.index + f.text.length);
+  }
+  return normalize(result)
+    .replace(/^\s*(?:um|uh)[, ]+yeah\b/, "")
+    .replace(/\b(?:um+|uh+)\b/g, " ")
+    .replace(/[.,!?;:](?=\s|$)/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Only collapse the value immediately before a correction. Everything else still has to match.
+function correction(text: string, original: Fact[]) {
+  const cue =
+    /\b(?:actually\s+make\s+that|sorry,?\s+make\s+that|no\s+wait,?\s+make\s+that|i\s+mean)\s+/i.exec(text);
+  if (!cue) return;
+  const before = original.filter((f) => f.index < cue.index).at(-1);
+  const after = original.find((f) => f.index === cue.index + cue[0].length);
+  if (!before || !after || before.category !== after.category || before.category === "negation") return;
+  if (!/^[,\s]*(?:um|uh)?[,\s]*$/i.test(text.slice(before.index + before.text.length, cue.index))) return;
+  return { before, after, resolved: text.slice(0, before.index) + text.slice(after.index) };
+}
+
 export function evaluateDictationRewrite(
   rawTranscript: string,
   polishedRewrite: string,
   safeOriginalCleaned?: string
 ): DictationReviewDecision {
+  const edit = correction(rawTranscript, facts(rawTranscript));
+  const source = edit?.resolved ?? rawTranscript;
+  const a = facts(source),
+    b = facts(polishedRewrite);
+  const same = wording(source, a) === wording(polishedRewrite, b);
+  if (same && edit) {
+    return {
+      action: "CONFIRM_SELF_CORRECTION",
+      summary: "The rewrite keeps the speaker’s final value. Confirm it before inserting.",
+      changes: [
+        {
+          kind: "SPOKEN_SELF_CORRECTION",
+          rawFragment: rawTranscript.slice(edit.before.index, edit.after.index + edit.after.text.length),
+          rewriteFragment: edit.after.text,
+          explanation: "The speaker explicitly corrected this value."
+        }
+      ],
+      recommendedText: polishedRewrite
+    };
+  }
   const changes: MaterialChangeItem[] = [];
-
-  // 1. Check explicit spoken self-correction cue first
-  const selfMatch = rawTranscript.match(SELF_CORRECTION_RE);
-  if (selfMatch) {
-    const rawAmounts = rawTranscript.match(CURRENCY_RE) ?? [];
-    const rewriteAmounts = polishedRewrite.match(CURRENCY_RE) ?? [];
-    const intendedTarget = selfMatch[1].trim();
-    const targetMatchesRewrite =
-      rewriteAmounts.length > 0 &&
-      rawAmounts.length >= 2 &&
-      normalizeToken(rewriteAmounts[rewriteAmounts.length - 1]) ===
-        normalizeToken(rawAmounts[rawAmounts.length - 1]);
-
-    if (targetMatchesRewrite || normalizeToken(polishedRewrite).includes(normalizeToken(intendedTarget))) {
+  const compare = (category: Category, kind: MaterialChangeItem["kind"], explanation: string) => {
+    const left = a.filter((f) => f.category === category);
+    const right = b.filter((f) => f.category === category);
+    if (left.length === right.length && left.every((f, i) => f.key === right[i].key)) {
+      if (category !== "negation" || !left.length || same) return;
       changes.push({
-        kind: "SPOKEN_SELF_CORRECTION",
-        rawFragment: rawAmounts.length >= 2 ? `${rawAmounts[0]} → "${selfMatch[0]}"` : rawTranscript,
-        rewriteFragment: rewriteAmounts[rewriteAmounts.length - 1] ?? intendedTarget,
-        explanation:
-          "Speaker corrected themselves mid-utterance; rewrite kept the speaker's final intended value rather than introducing a rewrite error."
+        kind,
+        rawFragment: source,
+        rewriteFragment: polishedRewrite,
+        explanation: "The words around a negative instruction changed. Check what it applies to."
       });
-      return {
-        action: "CONFIRM_SELF_CORRECTION",
-        summary: `Spoken self-correction detected (${changes[0].rawFragment} → ${changes[0].rewriteFragment}). Not a rewrite error.`,
-        changes,
-        recommendedText: polishedRewrite
-      };
+      return;
     }
-  }
-
-  // 2. Compare currency amounts
-  const rawAmounts = (rawTranscript.match(CURRENCY_RE) ?? []).map(normalizeToken);
-  const rewriteAmounts = (polishedRewrite.match(CURRENCY_RE) ?? []).map(normalizeToken);
-  if (rawAmounts.join("|") !== rewriteAmounts.join("|")) {
     changes.push({
-      kind: "AMOUNT_CHANGED",
-      rawFragment: rawAmounts.join(", ") || "(none)",
-      rewriteFragment: rewriteAmounts.join(", ") || "(removed)",
-      explanation: `Rewrite altered a monetary amount (${rawAmounts.join(", ")} → ${rewriteAmounts.join(", ")}).`
+      kind,
+      rawFragment: left.map((f) => f.text).join(", ") || "(none)",
+      rewriteFragment: right.map((f) => f.text).join(", ") || "(removed)",
+      explanation
+    });
+  };
+  compare("amount", "AMOUNT_CHANGED", "Check the amount and currency.");
+  compare("negation", "NEGATION_FLIPPED", "A negative instruction was added or removed.");
+  compare("date", "DATE_CHANGED", "Check the day, month and year.");
+  compare("quantity", "QUANTITY_CHANGED", "Check the number, sign or percentage.");
+  if (!changes.length && (!same || !wording(source, a))) {
+    changes.push({
+      kind: "MEANING_CHANGED",
+      rawFragment: source,
+      rewriteFragment: polishedRewrite,
+      explanation: "This edit goes beyond supported formatting and filler cleanup."
     });
   }
-
-  // 3. Compare negation polarity
-  const rawNegs = (rawTranscript.match(NEGATION_RE) ?? []).map(normalizeToken);
-  const rewriteNegs = (polishedRewrite.match(NEGATION_RE) ?? []).map(normalizeToken);
-  if ((rawNegs.length > 0) !== (rewriteNegs.length > 0)) {
-    changes.push({
-      kind: "NEGATION_FLIPPED",
-      rawFragment: rawNegs.length > 0 ? `"${rawNegs.join(", ")}" present` : "affirmative",
-      rewriteFragment: rewriteNegs.length > 0 ? `"${rewriteNegs.join(", ")}" added` : "negation dropped",
-      explanation: "Rewrite inverted the negation polarity of the instruction."
-    });
-  }
-
-  // 4. Compare calendar dates
-  const rawDates = (rawTranscript.match(DATE_RE) ?? []).map(normalizeToken);
-  const rewriteDates = (polishedRewrite.match(DATE_RE) ?? []).map(normalizeToken);
-  if (rawDates.join("|") !== rewriteDates.join("|")) {
-    changes.push({
-      kind: "DATE_CHANGED",
-      rawFragment: (rawTranscript.match(DATE_RE) ?? []).join(", ") || "(none)",
-      rewriteFragment: (polishedRewrite.match(DATE_RE) ?? []).join(", ") || "(removed)",
-      explanation: `Rewrite changed an explicit date (${(rawTranscript.match(DATE_RE) ?? []).join(", ")} → ${(polishedRewrite.match(DATE_RE) ?? []).join(", ")}).`
-    });
-  }
-
-  if (changes.length > 0) {
+  if (changes.length)
     return {
       action: "HOLD_FOR_REVIEW",
-      summary: `Held before insert: ${changes.map((c) => c.kind.replace(/_/g, " ")).join(", ")}.`,
+      summary: changes.map((c) => c.explanation).join(" "),
       changes,
       recommendedText: safeOriginalCleaned || rawTranscript
     };
-  }
-
   return {
     action: "AUTO_INSERT",
-    summary: "Formatting and filler cleanup only — inserted directly via fast path.",
-    changes: [],
+    summary: "Only supported formatting or filler words changed.",
+    changes,
     recommendedText: polishedRewrite
   };
 }

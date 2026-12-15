@@ -4,17 +4,17 @@
 3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj
 4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
 5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj
-6 0 obj << /Length 1595 >> stream
+6 0 obj << /Length 2638 >> stream
 0.84 0.87 0.92 RG 0.8 w
 48 732 m 564 732 l S
-306 664 m 306 112 l S
+306 664 m 306 325 l S
 48 82 m 564 82 l S
 0.35 0.38 0.44 rg
 BT /F1 9.5 Tf 48 748 Td (Journal of Applied Literacy, Volume 14, Page 2.) Tj ET
 0.08 0.09 0.11 rg
-BT /F2 14 Tf 48 702 Td (Audio-Assisted Reading Comprehension in Adults \(2026 Clinical Handout\)) Tj ET
+BT /F2 20 Tf 48 701 Td (How audio supports reading comprehension) Tj ET
 0.35 0.38 0.44 rg
-BT /F1 9.5 Tf 48 684 Td (Two-Column Study Extract - Synthetic Local Accessibility Fixture) Tj ET
+BT /F1 9.5 Tf 48 684 Td (RESEARCH BRIEF    /    DECEMBER 2026       +       Simulated data for demonstration only) Tj ET
 0.08 0.09 0.11 rg
 BT /F2 10 Tf 48 640 Td (1. STUDY COHORT & COMPREHENSION) Tj ET
 BT /F1 11.5 Tf 48 618 Td (Audio-assisted reading helped adult) Tj ET
@@ -32,6 +32,28 @@ BT /F2 10 Tf 324 430 Td (4. FATIGUE & SKIPPED CLUTTER) Tj ET
 BT /F1 11.5 Tf 324 408 Td (Listeners also reported lower fatigue) Tj ET
 BT /F1 11.5 Tf 324 390 Td (when headers and page numbers were) Tj ET
 BT /F1 11.5 Tf 324 372 Td (skipped automatically.) Tj ET
+0.945 0.958 1 rg 46 157 520 148 re f
+0.12 0.16 0.36 rg
+BT /F2 10 Tf 62 281 Td (FIG. 1    /    RELATIVE READING SPEED) Tj ET
+BT /F1 11 Tf 62 244 Td (Audio only) Tj ET
+BT /F1 11 Tf 62 205 Td (Audio + highlighting) Tj ET
+0.65 0.70 0.98 rg 182 238 250 18 re f
+0.18 0.26 0.98 rg 182 199 305 18 re f
+0.12 0.16 0.36 rg
+BT /F2 12 Tf 442 243 Td (100) Tj ET
+BT /F2 12 Tf 497 204 Td (122) Tj ET
+BT /F1 9 Tf 62 173 Td (Index relative to audio alone. Illustrative figures only.) Tj ET
+0.18 0.26 0.98 rg
+BT /F2 9 Tf 48 129 Td (NOTES) Tj ET
+0.26 0.29 0.38 rg
+BT /F1 10 Tf 48 110 Td (1. Cohort size includes all four reading groups.     2. The comparison uses the same passages in each group.) Tj ET
+0.18 0.26 0.98 rg 48 738 64 2 re f
+0.18 0.26 0.98 rg 48 508 64 3 re f 324 508 64 3 re f
+BT /F2 10 Tf 48 488 Td (A    /    Study design) Tj ET
+BT /F2 10 Tf 324 488 Td (B    /    Reading outcomes) Tj ET
+0.25 0.28 0.35 rg
+BT /F1 10 Tf 48 471 Td (Four groups read the same two-column text.) Tj ET
+BT /F1 10 Tf 324 471 Td (The figure below compares reading speeds.) Tj ET
 0.35 0.38 0.44 rg
 BT /F1 9.5 Tf 48 58 Td (Copyright 2026 Applied Literacy Press. Downloaded for personal study.) Tj ET
 endstream endobj
@@ -46,5 +68,5 @@ xref
 0000000396 00000 n 
 trailer << /Size 7 /Root 1 0 R >>
 startxref
-2043
+3086
 %%EOF

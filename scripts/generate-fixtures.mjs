@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -146,6 +147,23 @@ function buildWordMarks(text, baseCharOffset, baseTimeMs, durationMs) {
   return words;
 }
 
+// The checked-in starts come from offline token alignment, grouped by displayed word.
+// Regenerated voices may be different, so never reuse timings on an unrecognized clip.
+function alignClip(block, dir, alignments) {
+  const reference = alignments[block.audioFilename];
+  const hash = createHash("sha256").update(fs.readFileSync(path.join(dir, block.audioFilename))).digest("hex");
+  if (reference?.sha256 !== hash || reference.startsMs.length !== block.words.length) {
+    block.alignment = "estimated";
+    return;
+  }
+  const base = block.startTimeMs ?? 0;
+  block.alignment = "audio_dtw";
+  block.words.forEach((word, i) => {
+    word.start_time = base + reference.startsMs[i];
+    word.end_time = base + (reference.startsMs[i + 1] ?? block.durationMs);
+  });
+}
+
 /** Generate a real, valid, two-column synthetic PDF 1.4 file with positioned column geometry */
 function generateTwoColumnStudyPdf(outPath) {
   const esc = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
@@ -164,7 +182,7 @@ function generateTwoColumnStudyPdf(outPath) {
     // Subtle header rule & column gutter divider
     "0.84 0.87 0.92 RG 0.8 w",
     "48 732 m 564 732 l S",
-    "306 664 m 306 112 l S",
+    "306 664 m 306 325 l S",
     "48 82 m 564 82 l S",
 
     // Running header (skippable)
@@ -174,15 +192,15 @@ function generateTwoColumnStudyPdf(outPath) {
     // Paper title
     "0.08 0.09 0.11 rg",
     drawWrapped(
-      ["Audio-Assisted Reading Comprehension in Adults (2026 Clinical Handout)"],
+      ["How audio supports reading comprehension"],
       48,
-      702,
-      14,
+      701,
+      20,
       18,
       "F2"
     ),
     "0.35 0.38 0.44 rg",
-    drawWrapped(["Two-Column Study Extract - Synthetic Local Accessibility Fixture"], 48, 684, 9.5, 14, "F1"),
+    drawWrapped(["RESEARCH BRIEF    /    DECEMBER 2026       +       Simulated data for demonstration only"], 48, 684, 9.5, 14, "F1"),
 
     // Column 1 (Left) — Block A
     "0.08 0.09 0.11 rg",
@@ -245,6 +263,28 @@ function generateTwoColumnStudyPdf(outPath) {
       "F1"
     ),
 
+    // A visual comparison of the illustrative result in section 3.
+    "0.945 0.958 1 rg 46 157 520 148 re f",
+    "0.12 0.16 0.36 rg",
+    drawWrapped(["FIG. 1    /    RELATIVE READING SPEED"], 62, 281, 10, 12, "F2"),
+    drawWrapped(["Audio only", "Audio + highlighting"], 62, 244, 11, 39),
+    "0.65 0.70 0.98 rg 182 238 250 18 re f",
+    "0.18 0.26 0.98 rg 182 199 305 18 re f",
+    "0.12 0.16 0.36 rg",
+    drawWrapped(["100"], 442, 243, 12, 12, "F2"),
+    drawWrapped(["122"], 497, 204, 12, 12, "F2"),
+    drawWrapped(["Index relative to audio alone. Illustrative figures only."], 62, 173, 9, 11),
+    "0.18 0.26 0.98 rg",
+    drawWrapped(["NOTES"], 48, 129, 9, 12, "F2"),
+    "0.26 0.29 0.38 rg",
+    drawWrapped(["1. Cohort size includes all four reading groups.     2. The comparison uses the same passages in each group."], 48, 110, 10, 12),
+    "0.18 0.26 0.98 rg 48 738 64 2 re f",
+    "0.18 0.26 0.98 rg 48 508 64 3 re f 324 508 64 3 re f",
+    drawWrapped(["A    /    Study design"], 48, 488, 10, 13, "F2"),
+    drawWrapped(["B    /    Reading outcomes"], 324, 488, 10, 13, "F2"),
+    "0.25 0.28 0.35 rg",
+    drawWrapped(["Four groups read the same two-column text."], 48, 471, 10, 13),
+    drawWrapped(["The figure below compares reading speeds."], 324, 471, 10, 13),
     // Running footer (skippable)
     "0.35 0.38 0.44 rg",
     drawWrapped(
@@ -471,6 +511,8 @@ function main() {
       if (engineUsed !== "macos_say") usedFallback = true;
     }
 
+    const alignments = JSON.parse(fs.readFileSync(path.join(__dirname, "word-alignment.json"), "utf8"));
+    for (const block of [...streamFixtures, ...pdfBlocks]) alignClip(block, stagingAudioDir, alignments);
     const manifest = {
       generatedAt: "2026-12-09T00:00:00Z",
       audioEngine: usedFallback ? "deterministic_pcm_fallback" : "macos_say_local_16khz_wav",
@@ -510,4 +552,8 @@ function main() {
   }
 }
 
-main();
+if (process.argv.includes("--pdf-only")) {
+  generateTwoColumnStudyPdf(path.join(FIXTURES_DIR, "pdfs", "dyslexia_study_two_column.pdf"));
+} else {
+  main();
+}

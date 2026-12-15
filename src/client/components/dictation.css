@@ -1,0 +1,239 @@
+.dict-workspace .dict-row,
+.dict-heading,
+.dict-tools,
+.dict-message,
+.dict-workspace h3,
+.dict-sub {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dict-workspace .dict-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.dict-heading,
+.dict-tools {
+  flex-wrap: wrap;
+}
+.dict-workspace h2,
+.dict-workspace h3 {
+  margin: 0;
+}
+.dict-workspace h3 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.55px;
+}
+.dict-workspace h3 svg {
+  color: #2f43fa;
+}
+.dict-workspace p {
+  color: #515567;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+.dict-mode,
+.dict-composer .dict-row > span {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: #f3f4f8;
+  color: #595d6a;
+}
+.dict-mode {
+  background: #edf2ff;
+  color: #2f43fa;
+}
+.dict-head {
+  margin-bottom: 20px;
+}
+.dict-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.dict-composer,
+.dict-preview {
+  background: white;
+  padding: 18px 22px;
+  border: 1px solid #e2e5ee;
+  border-radius: 20px;
+}
+.dict-composer {
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.dict-composer[data-selected="true"] {
+  border-color: #2f43fa;
+  box-shadow: 0 0 0 3px #edf2ff;
+}
+.dict-composer[data-selected="true"] .dict-row > span {
+  color: #253adc;
+  background: #edf2ff;
+}
+.dict-sub {
+  margin-top: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eceef4;
+  font-size: 14px;
+  color: #555b6c;
+}
+.dict-sub b {
+  font-weight: 600;
+  color: #161923;
+}
+.dict-message {
+  margin: 12px 0;
+  font-size: 14px;
+}
+.dict-message span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e6eaff;
+  color: #2331ad;
+  font-size: 12px;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.dict-message b {
+  margin-right: 6px;
+}
+.dict-workspace textarea {
+  width: 100%;
+  display: block;
+  font: inherit;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.48;
+  background: #f5f6fb;
+  resize: none;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  padding: 12px;
+}
+.dict-workspace #composer-email {
+  height: 112px;
+  background: white;
+  padding: 10px 0 0;
+}
+.dict-workspace #composer-chat {
+  height: 56px;
+}
+.dict-workspace textarea:focus-visible {
+  outline: 2px solid #2f43fa;
+  outline-offset: 2px;
+}
+.dict-workspace .btn {
+  border-radius: 99px;
+  padding: 10px 15px;
+}
+.dict-workspace .tech-drawer {
+  margin-top: 18px;
+  border-radius: 14px;
+}
+.dict-modal {
+  width: min(790px, 95vw);
+  border: 0;
+  border-radius: 22px;
+  padding: 24px;
+  color: inherit;
+}
+.dict-modal::backdrop {
+  background: #080d2785;
+  backdrop-filter: blur(4px);
+}
+.dict-modal .dict-preview {
+  padding: 0;
+  border: none;
+  margin-bottom: 18px;
+}
+.dict-preview select {
+  max-width: 100%;
+  font: inherit;
+  color: inherit;
+  padding: 9px;
+  border-radius: 10px;
+  border: 1px solid #d8d9e3;
+  background: white;
+}
+.dict-preview .dict-grid {
+  margin: 22px 0;
+}
+.dict-preview label {
+  font-weight: 600;
+}
+.dict-preview textarea {
+  height: 110px;
+  font-weight: 400;
+  margin-top: 8px;
+  resize: vertical;
+}
+.dict-verdict {
+  padding: 16px;
+  border-radius: 14px;
+  background: #edf2ff;
+  overflow-wrap: anywhere;
+}
+.dict-verdict[data-action="HOLD_FOR_REVIEW"] {
+  background: #fff1f1;
+  color: #ab233a;
+}
+.dict-verdict[data-action="AUTO_INSERT"] {
+  background: #e7f9f1;
+  color: #04613f;
+}
+#dict-dock-slot {
+  margin-top: 20px;
+}
+@media (max-width: 800px) {
+  .dict-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .dict-composer,
+  .dict-preview {
+    padding: 14px;
+  }
+  .dict-workspace #composer-email {
+    height: 104px;
+  }
+  .dict-workspace .btn {
+    padding: 7px 12px;
+  }
+  .dict-workspace:has(#dict-dock-slot) {
+    padding-bottom: 380px;
+  }
+}
+@media (max-height: 855px) and (min-width: 801px) {
+  .dict-head {
+    margin-bottom: 12px;
+  }
+  .dict-composer {
+    padding: 12px 18px;
+  }
+  .dict-sub {
+    margin-top: 6px;
+    padding-bottom: 6px;
+  }
+  .dict-workspace #composer-email {
+    height: 101px;
+    font-size: 15px;
+  }
+  .dict-workspace #composer-chat {
+    height: 46px;
+    padding: 9px;
+  }
+  #dict-dock-slot {
+    margin-top: 14px;
+  }
+}
+@media(min-width:801px) {
+  .app-shell:has(.dict-workspace) {padding-bottom:20px; overflow-anchor:none}
+}

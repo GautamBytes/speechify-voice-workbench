@@ -1,325 +1,294 @@
-/* Speechify Dictation Review (Local MV3 Extension) — Compact Idle Dock + Expanded Review Sheet */
 .sdrev-dock {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 2147483000;
-  width: min(560px, calc(100vw - 24px));
-  background: #ffffff;
-  color: #111827;
-  border: 1px solid #d1d5db;
-  border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(17, 24, 39, 0.14);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 13.5px;
-  line-height: 1.45;
-  overflow: hidden;
-  transition: width 0.16s ease, box-shadow 0.16s ease;
+  width: min(790px, 100%);
+  margin: auto;
+  border: 1px solid #dce1f0;
+  border-radius: 22px;
+  background: white;
+  color: #101115;
+  font:
+    500 14px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  box-shadow:
+    0 10px 42px #14248014,
+    0 2px 5px #11247b08;
 }
-
-.sdrev-dock.is-expanded {
-  width: min(680px, calc(100vw - 24px));
-  border-color: #c7d2fe;
-  box-shadow: 0 18px 44px rgba(17, 24, 39, 0.18);
+.sdrev-dock[hidden],
+.sdrev-wave[hidden],
+.sdrev-audio-status:empty {
+  display: none;
 }
-
-.sdrev-dock[hidden] {
-  display: none !important;
-}
-
-.sdrev-dock button:focus-visible,
-.sdrev-dock select:focus-visible {
-  outline: 3px solid #4f46e5;
-  outline-offset: 2px;
-}
-
-/* Compact Idle Bar */
-.sdrev-bar {
-  padding: 9px 12px;
+.sdrev-bar,
+.sdrev-actions,
+.sdrev-review-top,
+.sdrev-bar-brand,
+.sdrev-bar-icon,
+.sdrev-btn {
   display: flex;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  background: #ffffff;
 }
-
+.sdrev-bar {
+  padding: 12px 16px;
+}
+.sdrev-bar-brand,
+.sdrev-btn,
+.sdrev-select,
+.sdrev-target-pill,
+.sdrev-status-badge {
+  white-space: nowrap;
+}
 .sdrev-bar-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 700;
-  font-size: 13px;
-  color: #111827;
-  white-space: nowrap;
-}
-
-.sdrev-bar-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: #4f46e5;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.sdrev-target-pill {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
-  color: #4f46e5;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-  border-radius: 999px;
-  padding: 2px 9px;
-  white-space: nowrap;
+  letter-spacing: -0.5px;
 }
-
+.sdrev-bar-icon {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  border-radius: 50%;
+  background: #edf2ff;
+  color: #2f43fa;
+}
+.sdrev-bar-icon svg {
+  width: 19px;
+  height: 19px;
+}
+.sdrev-target-pill,
+.sdrev-status-badge {
+  font-size: 12px;
+  color: #2136c5;
+  font-weight: 600;
+  background: #edf2ff;
+  padding: 5px 10px;
+  border-radius: 99px;
+}
+.sdrev-select,
+.sdrev-btn {
+  font:
+    600 14px/1.35 Inter,
+    system-ui,
+    sans-serif;
+  color: #141621;
+  border: 1px solid #dee1ef;
+  border-radius: 99px;
+  padding: 10px 16px;
+  background: white;
+  cursor: pointer;
+}
 .sdrev-select {
   flex: 1 1 180px;
   min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #f9fafb;
-  color: #111827;
-  font-size: 13px;
+  font-weight: 500;
+  background: #f6f7fc;
 }
-
-.sdrev-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  color: #111827;
-  font-weight: 600;
-  font-size: 13px;
-  cursor: pointer;
-  white-space: nowrap;
+.sdrev-btn:hover,
+.sdrev-select:hover {
+  background: #eef2ff;
 }
-
-.sdrev-btn:hover:not(:disabled) {
-  background: #f3f4f6;
-}
-
-.sdrev-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .sdrev-btn-primary {
-  background: #4f46e5;
-  border-color: #4f46e5;
-  color: #ffffff;
+  background: #2f43fa;
+  color: white;
+  border-color: transparent;
 }
-
-.sdrev-btn-primary:hover:not(:disabled) {
-  background: #4338ca;
-  border-color: #4338ca;
+.sdrev-btn-primary:hover {
+  background: #1f31d2;
 }
-
-/* Expanded Review Body */
+.sdrev-btn:focus-visible,
+.sdrev-select:focus-visible {
+  outline: 2px solid #2334e6;
+  outline-offset: 2px;
+}
 .sdrev-review-panel {
-  border-top: 1px solid #e5e7eb;
-  padding: 12px 14px 13px;
-  background: #fafafa;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  border-top: 1px solid #e7e9f3;
+  padding: 14px 18px 18px;
+  display: grid;
+  gap: 13px;
 }
-
-.sdrev-review-panel.is-hold {
-  background: #fff8f8;
-  border-top-color: #fecdd3;
-}
-
-.sdrev-review-panel.is-self-correction {
-  background: #f5f7ff;
-  border-top-color: #c7d2fe;
-}
-
-.sdrev-review-panel.is-paused {
-  background: #fffbeb;
-  border-top-color: #fde68a;
-}
-
-.sdrev-review-panel.is-invalid {
-  background: #fff1f2;
-  border-top-color: #fda4af;
-}
-
 .sdrev-review-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
 }
-
 .sdrev-review-title {
-  font-weight: 700;
-  font-size: 14px;
-  color: #111827;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.65px;
 }
-
-.sdrev-review-sub {
-  font-size: 13px;
-  color: #374151;
-}
-
-.sdrev-status-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
 .sdrev-status-badge.hold {
-  background: #ffe4e6;
-  color: #9f1239;
-  border: 1px solid #fda4af;
+  background: #fff0ee;
+  color: #ac2637;
 }
-
-.sdrev-status-badge.self {
-  background: #e0e7ff;
-  color: #3730a3;
-  border: 1px solid #a5b4fc;
-}
-
 .sdrev-status-badge.paused {
-  background: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fcd34d;
+  background: #fff5df;
+  color: #964504;
 }
-
-/* Clear Side-by-Side Comparison */
+.sdrev-review-sub {
+  color: #4c5262;
+}
 .sdrev-compare-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
-
 .sdrev-compare-card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  padding: 9px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #edf2ff;
+  overflow-wrap: anywhere;
 }
-
-.sdrev-compare-card.spoken {
-  border-color: #a7f3d0;
-}
-
 .sdrev-compare-card.proposed {
-  border-color: #fecdd3;
+  background: #fff3f2;
 }
-
 .sdrev-compare-card.proposed-ok {
-  border-color: #c7d2fe;
+  background: #e9faf1;
 }
-
 .sdrev-compare-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #4b5563;
-}
-
-.sdrev-compare-value {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.sdrev-compare-value.good {
-  color: #047857;
-}
-
-.sdrev-compare-value.bad {
-  color: #be123c;
-}
-
-.sdrev-compare-value.accent {
-  color: #4f46e5;
-}
-
-.sdrev-compare-quote {
   font-size: 12px;
-  color: #4b5563;
-}
-
-.sdrev-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
-}
-
-.sdrev-toast {
-  border-top: 1px solid #e5e7eb;
-  background: #ecfdf5;
-  color: #065f46;
-  padding: 7px 12px;
-  font-size: 12.5px;
   font-weight: 600;
+  color: #4f5463;
 }
-
+.sdrev-compare-value {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.9px;
+  font-weight: 700;
+  color: #2238dd;
+  margin: 4px 0;
+}
+.sdrev-compare-value.bad {
+  color: #bd2a3f;
+}
+.sdrev-compare-value.accent {
+  color: #076447;
+}
+.sdrev-compare-quote {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sdrev-compare-quote mark {
+  font-weight: 600;
+  border-radius: 4px;
+  background: #cedaff;
+  color: #192b9e;
+}
+.proposed .sdrev-compare-quote mark {
+  background: #ffd5d5;
+  color: #8b172e;
+}
+.proposed-ok .sdrev-compare-quote mark {
+  background: #b9ebd5;
+  color: #14563c;
+}
+.sdrev-actions button:last-child {
+  margin-left: auto;
+  color: #535767;
+  border-color: transparent;
+}
+.sdrev-toast {
+  padding: 11px 18px;
+  background: #ecfbf4;
+  color: #056345;
+  border-radius: 0 0 22px 22px;
+}
 .sdrev-toast.warn {
-  background: #fffbeb;
-  color: #92400e;
+  background: #fff5df;
+  color: #964504;
 }
-
-/* Mobile 390px: Full-width compact sheet that fits cleanly inside viewport with zero clipping */
-@media (max-width: 560px) {
-  .sdrev-dock,
-  .sdrev-dock.is-expanded {
+.sdrev-wave {
+  height: 24px;
+  width: 184px;
+  mask-image: linear-gradient(to right, #000 var(--elapsed), #0004 var(--elapsed));
+  margin-left: auto;
+}
+.sdrev-audio-status {
+  color: #ae2335;
+  font-size: 12px;
+}
+.sdrev-btn[aria-pressed="true"] {
+  background: #edf2ff;
+  color: #2136c5;
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sdrev-review-panel {
+    animation: sdrev-show 0.21s ease-out;
+  }
+  @keyframes sdrev-show {
+    from {
+      opacity: 0.3;
+      transform: translateY(5px);
+    }
+  }
+}
+@media (max-width: 800px) {
+  .sdrev-dock {
+    position: fixed;
+    z-index: 1000;
+    bottom: 8px;
     left: 8px;
     right: 8px;
-    bottom: 8px;
-    transform: none;
     width: auto;
-    max-height: calc(100dvh - 16px);
-    overflow-y: auto;
-    border-radius: 12px;
+    max-height: calc(100dvh - 20px);
+    overflow: auto;
   }
-
-  .sdrev-bar {
-    padding: 8px 10px;
+  .sdrev-bar,
+  .sdrev-review-panel {
+    gap: 8px;
+    padding: 10px;
+  }
+  .sdrev-bar-brand {
+    font-size: 14px;
+  }
+  .sdrev-bar-icon {
+    height: 23px;
+    width: 23px;
+  }
+  .sdrev-btn,
+  .sdrev-select {
+    font-size: 12px;
+    padding: 8px 11px;
+  }
+  .sdrev-review-title {
+    font-size: 15px;
+  }
+  .sdrev-compare-grid {
     gap: 6px;
   }
-
-  .sdrev-review-panel {
-    padding: 10px 11px;
-    gap: 8px;
+  .sdrev-compare-card {
+    padding: 10px;
   }
-
-  .sdrev-compare-grid {
-    grid-template-columns: 1fr;
-    gap: 7px;
-  }
-
   .sdrev-compare-value {
-    font-size: 16px;
+    font-size: 19px;
   }
-
+  .sdrev-compare-quote {
+    font-size: 12px;
+  }
   .sdrev-actions {
     gap: 6px;
   }
-
-  .sdrev-btn {
-    padding: 7px 10px;
-    font-size: 12.5px;
+  .sdrev-actions button:last-child {
+    margin-left: 0;
+  }
+  .sdrev-wave {
+    width: 110px;
+    height: 20px;
+  }
+}
+@media (max-height: 855px) and (min-width: 801px) {
+  .sdrev-bar,
+  .sdrev-review-panel {
+    gap: 9px;
+    padding: 9px 14px;
+  }
+  .sdrev-compare-card {
+    padding: 9px 12px;
+  }
+  .sdrev-compare-value {
+    font-size: 23px;
+  }
+  .sdrev-btn,
+  .sdrev-select {
+    padding: 8px 13px;
   }
 }

@@ -1,12 +1,5 @@
-import {
-  DICTATION_FIXTURES,
-  evaluateDictationRewrite
-} from "../shared/dictationClassifier.js";
-import type {
-  DictationFixture,
-  DictationFixtureId,
-  DictationReviewDecision
-} from "../shared/types.js";
+import { DICTATION_FIXTURES, evaluateDictationRewrite } from "../shared/dictationClassifier.js";
+import type { DictationFixture, DictationFixtureId, DictationReviewDecision } from "../shared/types.js";
 
 interface PendingTargetBinding {
   /** Exact DOM node instance that initiated dictation */
@@ -36,10 +29,7 @@ declare const chrome: {
 const COMPOSER_SELECTOR = "#composer-email, #composer-chat";
 
 function isComposerElement(el: Element | null): el is HTMLTextAreaElement {
-  return (
-    el instanceof HTMLTextAreaElement &&
-    (el.id === "composer-email" || el.id === "composer-chat")
-  );
+  return el instanceof HTMLTextAreaElement && (el.id === "composer-email" || el.id === "composer-chat");
 }
 
 function composerLabel(fieldId: string | null | undefined): string {
@@ -56,16 +46,13 @@ function insertTextAtSelection(
 ): void {
   const before = el.value.slice(0, selStart);
   const after = el.value.slice(selEnd);
-  const needsLeadingSpace =
-    before.length > 0 && !/\s$/.test(before) && !/^\s/.test(textToInsert);
-  const insertion = (needsLeadingSpace ? " " : "") + textToInsert;
+  const needsLeadingSpace = before.length > 0 && !/\s$/.test(before) && !/^\s/.test(textToInsert);
+  const needsTrailingSpace = /^[\p{L}\p{N}]/u.test(after) && !/\s$/.test(textToInsert);
+  const insertion = (needsLeadingSpace ? " " : "") + textToInsert + (needsTrailingSpace ? " " : "");
   const nextValue = `${before}${insertion}${after}`;
   const nextCaret = before.length + insertion.length;
 
-  const nativeSetter = Object.getOwnPropertyDescriptor(
-    window.HTMLTextAreaElement.prototype,
-    "value"
-  )?.set;
+  const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value")?.set;
   if (nativeSetter) {
     nativeSetter.call(el, nextValue);
   } else {
@@ -105,6 +92,42 @@ function postLocalAudit(payload: {
     });
 }
 
+function quoteChange(text: string, fragment: string): string {
+  const start = text.toLowerCase().indexOf(fragment.toLowerCase());
+  const quote = document.createElement("span");
+  if (!fragment || start < 0) {
+    quote.textContent = text;
+  } else {
+    const mark = document.createElement("mark");
+    mark.textContent = text.slice(start, start + fragment.length);
+    quote.append(text.slice(0, start), mark, text.slice(start + fragment.length));
+  }
+  return quote.innerHTML;
+}
+
+async function drawWaveform(url: string, canvas: HTMLCanvasElement) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Audio unavailable");
+  const context = new OfflineAudioContext(1, 1, 16000);
+  const buffer = await context.decodeAudioData(await res.arrayBuffer());
+  const samples = buffer.getChannelData(0);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const bars = 64;
+  const stride = samples.length / bars;
+  ctx.fillStyle = "#2f43fa";
+  for (let i = 0; i < bars; i++) {
+    let peak = 0;
+    for (let j = Math.floor(i * stride); j < Math.floor((i + 1) * stride); j++) {
+      peak = Math.max(peak, Math.abs(samples[j]));
+    }
+    const height = Math.max(4, Math.sqrt(peak) * canvas.height);
+    ctx.beginPath();
+    ctx.roundRect(i * 6, (canvas.height - height) / 2, 4, height, 2);
+    ctx.fill();
+  }
+}
+
 function getReviewCopy(pending: PendingReviewState): {
   title: string;
   badge: string;
@@ -120,7 +143,8 @@ function getReviewCopy(pending: PendingReviewState): {
       title: "Spoken self-correction detected",
       badge: "Self-correction",
       spokenLabel: "Spoken correction",
-      spokenValue: change?.rawFragment ?? pending.fixture.rawTranscript,
+      spokenValue:
+        pending.fixture.rawTranscript.match(/\$[\d,]+/g)?.join(" → ") ?? pending.fixture.rawTranscript,
       proposedLabel: "Final intended text",
       proposedValue: change?.rewriteFragment ?? pending.fixture.polishedRewrite,
       primaryCta: `Insert ${change?.rewriteFragment ?? "text"}`
@@ -153,9 +177,9 @@ function getReviewCopy(pending: PendingReviewState): {
       title: "Instruction wording flipped before insert",
       badge: "Hold · Review",
       spokenLabel: "Spoken wording",
-      spokenValue: change.rawFragment,
+      spokenValue: pending.fixture.rawTranscript.split(" ").slice(0, 3).join(" "),
       proposedLabel: "Proposed rewrite",
-      proposedValue: change.rewriteFragment,
+      proposedValue: pending.fixture.polishedRewrite.split(" ")[0],
       primaryCta: "Keep spoken wording"
     };
   }
@@ -182,6 +206,7 @@ function initExtension(): void {
   let toastMessage: { text: string; warn?: boolean } | null = null;
   let readbackAudio: HTMLAudioElement | null = null;
   let readbackPlaying = false;
+  let waveFrame = 0;
 
   const dock = document.createElement("aside");
   dock.id = "sdrev-dock";
@@ -245,6 +270,7 @@ function initExtension(): void {
   };
 
   const stopReadback = () => {
+    cancelAnimationFrame(waveFrame);
     if (readbackAudio) {
       readbackAudio.pause();
       readbackAudio.src = "";
@@ -283,19 +309,41 @@ function initExtension(): void {
     readbackPlaying = true;
     // Update the existing button in place so keyboard focus never drops to document.body
     syncReadbackButton();
-    const finishReadback = () => {
-      if (readbackAudio === audio) {
-        readbackPlaying = false;
-        syncReadbackButton();
+    const wave = dock.querySelector<HTMLCanvasElement>(".sdrev-wave");
+    if (wave) {
+      wave.hidden = false;
+      void drawWaveform(url, wave).catch(() => {
+        wave.hidden = true;
+      });
+      const track = () => {
+        if (readbackAudio !== audio || !readbackPlaying) return;
+        const fraction = audio.duration ? audio.currentTime / audio.duration : 0;
+        wave.style.setProperty("--elapsed", fraction * 100 + "%");
+        waveFrame = requestAnimationFrame(track);
+      };
+      track();
+    }
+    const finishReadback = (failed: boolean) => {
+      if (readbackAudio !== audio) return;
+      cancelAnimationFrame(waveFrame);
+      readbackAudio = null;
+      readbackPlaying = false;
+      syncReadbackButton();
+      if (wave) wave.hidden = true;
+      if (failed) {
+        const status = dock.querySelector(".sdrev-audio-status");
+        if (status) status.textContent = "Audio unavailable. Try again.";
       }
     };
-    audio.addEventListener("ended", finishReadback, { once: true });
-    audio.addEventListener("error", finishReadback, { once: true });
-    audio.play().catch(finishReadback);
+    audio.addEventListener("ended", () => finishReadback(false), { once: true });
+    audio.addEventListener("error", () => finishReadback(true), { once: true });
+    audio.play().catch(() => finishReadback(true));
   };
 
   const syncDockVisibility = () => {
-    const hasComposers = document.querySelector(COMPOSER_SELECTOR) !== null;
+    const slot = document.getElementById("dict-dock-slot");
+    if (slot && dock.parentNode !== slot) slot.appendChild(dock);
+    const hasComposers = !!slot && document.querySelector(COMPOSER_SELECTOR) !== null;
     dock.hidden = !hasComposers;
     if (lastFocusedComposer && !lastFocusedComposer.isConnected) {
       lastFocusedComposer = null;
@@ -304,6 +352,9 @@ function initExtension(): void {
       const emailEl = document.getElementById("composer-email");
       if (isComposerElement(emailEl)) {
         lastFocusedComposer = emailEl;
+        if (document.activeElement !== emailEl) {
+          emailEl.setSelectionRange(emailEl.value.length, emailEl.value.length);
+        }
       }
     }
   };
@@ -425,9 +476,7 @@ function initExtension(): void {
 
     const targetEl = pending.binding.element;
     const textToInsert =
-      textChoice === "SAFE_ORIGINAL"
-        ? pending.fixture.safeOriginalCleaned
-        : pending.fixture.polishedRewrite;
+      textChoice === "SAFE_ORIGINAL" ? pending.fixture.safeOriginalCleaned : pending.fixture.polishedRewrite;
 
     insertTextAtSelection(
       targetEl,
@@ -492,15 +541,18 @@ function initExtension(): void {
     render();
   };
 
-  const handleCopyRecovery = () => {
+  const handleCopyRecovery = async () => {
     if (!pending) return;
     const text = pending.decision.recommendedText;
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text);
+    const original = pending;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (pending !== original) return;
+      toastMessage = { text: "Text copied. Draft left untouched." };
+    } catch {
+      if (pending !== original) return;
+      toastMessage = { text: "Clipboard access unavailable.", warn: true };
     }
-    toastMessage = {
-      text: `Copied "${text}" to clipboard. Draft left untouched.`
-    };
     render();
   };
 
@@ -510,6 +562,15 @@ function initExtension(): void {
     toastMessage = { text: "Pending dictation discarded. Draft unchanged." };
     render();
   };
+
+  window.addEventListener("speechify-reset-dictation", () => {
+    stopReadback();
+    pending = null;
+    toastMessage = null;
+    selectedFixtureId = "material_amount_error";
+    lastFocusedComposer = null;
+    render();
+  });
 
   let selectedFixtureId: DictationFixtureId = "material_amount_error";
 
@@ -528,8 +589,7 @@ function initExtension(): void {
 
     const activeLabel = composerLabel(lastFocusedComposer?.id ?? "composer-email");
     const optionsHtml = DICTATION_FIXTURES.map(
-      (f) =>
-        `<option value="${f.id}" ${f.id === selectedFixtureId ? "selected" : ""}>${f.label}</option>`
+      (f) => `<option value="${f.id}" ${f.id === selectedFixtureId ? "selected" : ""}>${f.label}</option>`
     ).join("");
 
     let reviewHtml = "";
@@ -600,10 +660,14 @@ function initExtension(): void {
       } else {
         const isSelfCorr = pending.decision.action === "CONFIRM_SELF_CORRECTION";
         const copy = getReviewCopy(pending);
+        const spoken = pending.fixture.rawTranscript;
+        const spokenTarget = isSelfCorr ? copy.proposedValue : copy.spokenValue;
         reviewHtml = `
           <div class="sdrev-review-panel ${isSelfCorr ? "is-self-correction" : "is-hold"}" data-testid="sdrev-review-card" data-status="${pending.decision.action}" role="region" aria-label="Dictation review">
             <div class="sdrev-review-top">
-              <div class="sdrev-review-title">${copy.title} · ${boundLabel}</div>
+              <div class="sdrev-review-title">${copy.title}</div>
+              <span class="sdrev-audio-status" role="status"></span>
+              <canvas class="sdrev-wave" data-testid="sdrev-wave" width="384" height="60" aria-hidden="true" hidden></canvas>
               <span class="sdrev-status-badge ${isSelfCorr ? "self" : "hold"}">${copy.badge}</span>
             </div>
 
@@ -611,12 +675,12 @@ function initExtension(): void {
               <div class="sdrev-compare-card spoken">
                 <div class="sdrev-compare-label">${copy.spokenLabel}</div>
                 <div class="sdrev-compare-value good">${copy.spokenValue}</div>
-                <div class="sdrev-compare-quote">&ldquo;${pending.fixture.rawTranscript}&rdquo;</div>
+                <div class="sdrev-compare-quote">&ldquo;${quoteChange(spoken, spokenTarget)}&rdquo;</div>
               </div>
               <div class="sdrev-compare-card ${isSelfCorr ? "proposed-ok" : "proposed"}">
                 <div class="sdrev-compare-label">${copy.proposedLabel}</div>
                 <div class="sdrev-compare-value ${isSelfCorr ? "accent" : "bad"}">${copy.proposedValue}</div>
-                <div class="sdrev-compare-quote">&ldquo;${pending.fixture.polishedRewrite}&rdquo;</div>
+                <div class="sdrev-compare-quote">&ldquo;${quoteChange(pending.fixture.polishedRewrite, copy.proposedValue)}&rdquo;</div>
               </div>
             </div>
 
@@ -676,7 +740,7 @@ function initExtension(): void {
           ${optionsHtml}
         </select>
         <button type="button" class="sdrev-btn sdrev-btn-primary" data-sdrev-action="dictate" data-testid="sdrev-dictate-btn">
-          Dictate
+          Dictate sample
         </button>
       </div>
       ${reviewHtml}
@@ -721,7 +785,7 @@ function initExtension(): void {
 
   // Keyboard shortcut: Escape cleanly discards pending review without mutating any draft
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && pending && !dock.hidden) {
+    if (ev.key === "Escape" && pending && !dock.hidden && !document.querySelector(".dict-modal[open]")) {
       ev.preventDefault();
       handleDiscard();
     }
@@ -734,6 +798,7 @@ function initExtension(): void {
     lastFocusedComposer = target;
 
     if (pending) {
+      stopReadback();
       if (invalidateIfOriginalRemoved()) {
         pending.currentFocusedFieldId = target.id;
         render();

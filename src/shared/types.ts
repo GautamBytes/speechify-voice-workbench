@@ -169,6 +169,8 @@ export type MaterialChangeKind =
   | "AMOUNT_CHANGED"
   | "NEGATION_FLIPPED"
   | "DATE_CHANGED"
+  | "QUANTITY_CHANGED"
+  | "MEANING_CHANGED"
   | "SPOKEN_SELF_CORRECTION";
 
 export interface MaterialChangeItem {

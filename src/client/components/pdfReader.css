@@ -1,0 +1,339 @@
+.reader {
+  --sheet-height: clamp(460px, calc(100vh - 205px), 665px);
+}
+.reader .rd-head,
+.reader .rd-controls,
+.reader .rd-heading,
+.reader .rd-suggest,
+.reader .rd-player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reader .rd-head {
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.reader p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.reader .rd-controls {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.reader .rd-upload {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.reader .rd-upload:focus-within {
+  outline: 3px solid var(--accent);
+}
+.reader .rd-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.reader .rd-switch {
+  background: #f3f5fa;
+  border-radius: 30px;
+  padding: 4px;
+}
+.reader .rd-switch button {
+  background: transparent;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 30px;
+  font: 600 14px var(--font-sans);
+  cursor: pointer;
+}
+.reader .rd-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 5px #121c4021;
+}
+.reader .pdf-workspace {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.reader .pdf-page-card {
+  background: #f1f4fc;
+  padding: 13px;
+  border-radius: 20px;
+  min-width: 0;
+}
+.reader .pdf-canvas-stage {
+  max-height: none;
+  box-shadow: 0 4px 12px #1822630f;
+}
+.reader .rd-loading {
+  position: absolute;
+  inset: 42% 0 auto;
+  text-align: center;
+}
+.reader .rd-route {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.reader .rd-route path:first-child {
+  stroke-dasharray: 1.25 0.8;
+  animation: rd-flow 0.98s linear infinite;
+}
+@keyframes rd-flow {
+  to {
+    stroke-dashoffset: -4.1;
+  }
+}
+.reader .rd-side {
+  min-width: 0;
+}
+.reader .rd-suggest {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #edf2ff;
+  color: #2338ad;
+}
+.reader .rd-suggest.rd-warning {
+  background: #fff4e9;
+  color: #933f0b;
+}
+.reader .rd-suggest strong {
+  font-size: 17px;
+  letter-spacing: -0.4px;
+}
+.reader .rd-suggest p {
+  font-size: 13px;
+  color: inherit;
+}
+.reader .rd-heading {
+  margin: 20px 0 12px;
+  flex-wrap: wrap;
+}
+.reader .rd-heading h3 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+.reader .sequence-list {
+  gap: 6px;
+  min-width: 0;
+  max-height: min(46vh, 402px);
+  overflow: auto;
+  scroll-padding: 6px;
+  padding: 3px;
+}
+.reader .sequence-item {
+  min-height: 58px;
+  flex-shrink: 0;
+  cursor: grab;
+  border: 1px solid #e7eaf3;
+  border-radius: 13px;
+  padding: 7px 12px;
+}
+.reader .sequence-item.active {
+  background: #edf2ff;
+  border-color: var(--accent);
+}
+.reader .sequence-item.selected {
+  box-shadow: none;
+}
+.reader .sequence-item[data-drop="true"] {
+  border-style: dashed;
+  border-color: var(--accent);
+  background: #edf2ff;
+}
+.reader .order-badge {
+  height: 21px;
+  min-width: 21px;
+  padding: 0 6px;
+}
+.reader .sequence-actions .btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+}
+.reader .sequence-item-preview {
+  margin-left: 27px;
+}
+.reader .rd-help {
+  font-size: 12px;
+  margin: 10px 0 16px;
+}
+.reader .rd-player {
+  position: sticky;
+  bottom: 14px;
+  z-index: 5;
+  padding: 10px 15px;
+  border: 1px solid #dce2f9;
+  border-radius: 38px;
+  background: white;
+  box-shadow: 0 7px 24px #2f43fa1f;
+}
+.reader .rd-player button {
+  border: 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.reader .rd-start {
+  font-size: 20px;
+  background: none;
+}
+.reader .rd-play {
+  display: flex;
+  align-items: center;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 32px;
+  padding: 13px 16px;
+  white-space: nowrap;
+}
+.reader .rd-track {
+  flex: 1;
+  min-width: 0;
+}
+.reader .rd-track span {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.reader progress {
+  display: block;
+  margin-top: 8px;
+  accent-color: var(--accent);
+  width: 100%;
+  height: 6px;
+}
+.reader .rd-speed {
+  background: #edf2ff;
+  color: var(--accent);
+  border-radius: 24px;
+  padding: 10px;
+}
+.reader .pdf-overlay-chip {
+  left: -10px;
+  top: -8px;
+}
+.reader .pdf-overlay-inline-pill {
+  top: -12px;
+  right: 1px;
+}
+.reader .tech-drawer {
+  margin-top: 20px;
+}
+@media (max-width: 980px) {
+  .reader .pdf-workspace {
+    grid-template-columns: 1fr;
+  }
+  .reader .rd-head {
+    gap: 14px;
+  }
+  .reader .rd-suggest {
+    flex-wrap: wrap;
+  }
+  .reader .rd-switch button {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .reader .rd-controls {
+    gap: 6px;
+  }
+  .reader .rd-player {
+    gap: 7px;
+    padding: 7px;
+  }
+  .reader .rd-play {
+    padding: 11px;
+  }
+  .reader .pill {
+    white-space: normal;
+  }
+  .reader .sequence-item-title {
+    font-size: 12px;
+  }
+  .reader .sequence-item {
+    padding: 7px;
+  }
+  .reader .rd-track span {
+    font-size: 11px;
+  }
+  .reader .pdf-overlay-inline-pill {
+    font-size: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader .rd-route path:first-child {
+    animation: none;
+  }
+}
+.reader .rd-head h2 {
+  margin: 0;
+}
+.reader .rd-head > div {
+  min-width: 0;
+}
+.reader .sequence-item,
+.reader .sequence-item-main {
+  min-width: 0;
+}
+.reader .rd-heading {
+  margin: 14px 0 9px;
+}
+.reader .rd-help {
+  margin: 6px 0 10px;
+}
+.reader .rd-suggest {
+  padding: 13px 16px;
+}
+.reader .sequence-list {
+  max-height: clamp(186px, calc(100vh - 420px), 402px);
+}
+.reader .rd-heading,
+.reader .rd-help,
+.reader .rd-suggest {
+  line-height: 1.4;
+}
+.reader.rd-local .pdf-overlay-chip {
+  top: 50%;
+  left: -20px;
+  transform: translateY(-50%);
+}
+.reader.rd-local .pdf-overlay-chip .order-badge {
+  min-width: 16px;
+  height: 16px;
+  font-size: 9px;
+  padding: 0 4px;
+}
+.reader.rd-local .pdf-overlay-block.is-linked,
+.reader.rd-local .pdf-overlay-block.is-anchored {
+  box-shadow: none;
+  border-width: 1px;
+}
+.reader .pdf-page-card {
+  align-self: start;
+}
+.reader .rd-upload,
+.reader .rd-suggest button {
+  white-space: nowrap;
+}
+@media (max-width: 980px) {
+  .reader .sequence-list {
+    max-height: 330px;
+  }
+}
+
+.reader .pdf-overlay-chip[hidden] {
+  display: none;
+}
